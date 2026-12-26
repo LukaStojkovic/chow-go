@@ -246,4 +246,10 @@ export default {
     busyHint: "Trenutno je gužva, dostava traje malo duže",
     shareMessage: "{{name}} na Chow & Go: {{link}}",
   },
+  pickup: {
+    badge: "Preuzimanje",
+    badgeDiscount: "Preuzimanje −{{percent}}%",
+    a11y: "Moguće lično preuzimanje na kasi",
+    a11yDiscount: "Moguće lično preuzimanje na kasi uz {{percent}}% popusta",
+  },
 };

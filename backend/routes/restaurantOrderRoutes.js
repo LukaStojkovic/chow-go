@@ -6,6 +6,7 @@ import {
   updateOrderStatus,
   getRestaurantOrderById,
   cancelRestaurantOrder,
+  collectOrder,
 } from "../controllers/restaurantOrderController.js";
 import { protectedRoute } from "../middlewares/authMiddleware.js";
 import { isSellerMiddleware } from "../middlewares/roleMiddleware.js";
@@ -25,5 +26,7 @@ router.patch("/:orderId/reject", rejectOrder);
 router.patch("/:orderId/status", updateOrderStatus);
 
 router.patch("/:orderId/cancel", cancelRestaurantOrder);
+
+router.patch("/:orderId/collected", collectOrder);
 
 export default router;

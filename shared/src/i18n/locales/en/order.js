@@ -427,6 +427,18 @@ export default {
       title: "Being prepared",
       body: "Order #{{number}} is being prepared",
     },
+    order_confirmed_pickup: {
+      title: "Order accepted",
+      body: "Order #{{number}} is being made for pickup",
+    },
+    order_ready_pickup: {
+      title: "Ready for pickup",
+      body: "Order #{{number}} is ready. Show code {{code}} at the counter.",
+    },
+    order_delivered_pickup: {
+      title: "Enjoy your meal",
+      body: "You collected order #{{number}}",
+    },
     order_ready: {
       title: "Order ready",
       body: "Order #{{number}} is ready and waiting for a courier",
@@ -463,5 +475,38 @@ export default {
     channelOrdersHint: "Confirmations, pickups and deliveries for orders in progress.",
     channelPromotions: "Offers and news",
     channelPromotionsHint: "Deals and new restaurants. Never order updates.",
+  },
+  pickup: {
+    label: "Pickup",
+    code: "Pickup code",
+    codeHint: "Show this code at the counter",
+    readyAround: "Ready around {{time}}",
+    readyLabel: "Ready at the counter",
+    readyNow: "Ready now",
+    collectFrom: "Collect from",
+    directions: "Get directions",
+    payAtCounter: "Pay at the counter (cash or card)",
+    noShowHint: "Please collect it within {{minutes}} minutes of it being ready, or it will be cancelled.",
+    notCollected: "Not collected at the counter in time",
+    status: {
+      ready: {
+        label: "Ready for pickup",
+        description: "Your order is waiting at the counter. Show your code.",
+      },
+      delivered: {
+        label: "Collected",
+        description: "You collected your order. Enjoy.",
+      },
+    },
+    step: {
+      ready: {
+        label: "Ready for pickup",
+        description: "Your order is waiting at the counter.",
+      },
+      collected: {
+        label: "Collected",
+        description: "You picked up your order.",
+      },
+    },
   },
 };

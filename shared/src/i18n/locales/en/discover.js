@@ -102,5 +102,6 @@ export default {
     clearAll: "Clear filters",
     clear_one: "Clear filter",
     clear_other: "Clear {{count}} filters",
+    pickup: "Pickup",
   },
 };

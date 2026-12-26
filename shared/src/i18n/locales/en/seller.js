@@ -676,4 +676,23 @@ export default {
     failed: "Could not update stock",
     markSoldOut: "Mark sold out",
   },
+  pickup: {
+    badge: "Pickup",
+    code: "Code {{code}}",
+    markCollected: "Mark as collected",
+    collected: "Order marked as collected.",
+    collectFailed: "Could not mark the order as collected.",
+    waiting: "Waiting at the counter",
+    notCollected: "Not collected at the counter in time",
+    settings: {
+      title: "Pickup",
+      description: "Let customers collect their order at the counter. They pay there, by cash or card.",
+      enable: "Offer pickup",
+      discount: "Pickup discount (%)",
+      discountHint: "From 0 to {{max}}%. You fund it, so it comes off your earnings.",
+      save: "Save pickup settings",
+      saved: "Pickup settings saved.",
+      loadFailed: "Could not load your pickup settings.",
+    },
+  },
 };

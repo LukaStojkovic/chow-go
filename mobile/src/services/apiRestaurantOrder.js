@@ -34,3 +34,8 @@ export async function cancelRestaurantOrder(orderId, reason) {
   const { data } = await api.patch(`/restaurant/orders/${orderId}/cancel`, { reason });
   return data;
 }
+
+export async function markOrderCollected(orderId) {
+  const { data } = await api.patch(`/restaurant/orders/${orderId}/collected`);
+  return data;
+}

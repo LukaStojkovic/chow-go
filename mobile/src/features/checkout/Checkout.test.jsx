@@ -19,6 +19,7 @@ jest.mock("@/components/feedback/routeErrorBoundary", () => ({
 }));
 jest.mock("@/features/basket/UpsellRail", () => ({ __esModule: true, UpsellRail: () => null }));
 jest.mock("@/features/checkout/PromoCodeField", () => ({ __esModule: true, PromoCodeField: () => null }));
+jest.mock("@/components/map/Map", () => ({ __esModule: true, Map: () => null, MapMarker: () => null, toRegion: () => null }));
 jest.mock("@/features/legal/LegalConsent", () => ({ __esModule: true, LegalConsent: () => null }));
 jest.mock("@/notifications/register", () => ({ __esModule: true, registerForPush: jest.fn() }));
 jest.mock("@/hooks/Address/useAddresses", () => ({

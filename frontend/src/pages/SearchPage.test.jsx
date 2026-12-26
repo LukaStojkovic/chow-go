@@ -126,6 +126,20 @@ describe("SearchPage results", () => {
     expect(screen.getByTestId("location")).toHaveTextContent("q=pizza");
   });
 
+  it("sends the pickup filter and keeps it in the URL", async () => {
+    searchDiscover.mockResolvedValue(page({ restaurants: [restaurant("r1", "Pizza Uno")] }));
+    renderAt("/search?q=pizza");
+
+    await screen.findByText("Pizza Uno");
+    const chip = screen.getByRole("button", { name: t("discover:filters.pickup") });
+    expect(chip).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(chip);
+
+    await waitFor(() => expect(lastSearchParams()).toMatchObject({ q: "pizza", pickup: "true" }));
+    expect(screen.getByTestId("location")).toHaveTextContent("pickup=true");
+    expect(screen.getByRole("button", { name: t("discover:filters.pickup") })).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("explains that the filters hid everything", async () => {
     renderAt("/search?q=pizza&openNow=true");
 

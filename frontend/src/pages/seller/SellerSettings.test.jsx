@@ -17,6 +17,8 @@ vi.mock("@/components/Location/LocationMapSelector", () => ({
 vi.mock("@/services/apiSellerReports", () => ({
   getClosures: vi.fn().mockResolvedValue({ closures: [], today: "2026-10-13", timeZone: "Europe/Belgrade" }),
   saveClosures: vi.fn(),
+  getPickupSettings: vi.fn().mockResolvedValue({ enabled: false, discountPercent: 0 }),
+  savePickupSettings: vi.fn(),
 }));
 
 describe("SellerSettings location", { timeout: 20000 }, () => {
@@ -24,6 +26,14 @@ describe("SellerSettings location", { timeout: 20000 }, () => {
 
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
     apiUpdateRestaurant = vi.fn();
     useAuthStore.setState({
       authUser: {

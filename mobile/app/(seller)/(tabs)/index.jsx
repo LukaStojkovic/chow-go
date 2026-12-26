@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Clock, Store } from "lucide-react-native";
-import { toOrderViews } from "@chowgo/shared/adapters/order";
+import { orderViews } from "@/features/pickup/pickupOrder";
 import { formatPrice } from "@chowgo/shared/format";
 import { BarChart } from "@/components/charts/BarChart";
 import { EmptyState } from "@/components/feedback/EmptyState";
@@ -100,7 +100,7 @@ export default function SellerOverview() {
   const stats = query.data?.stats;
   const chartData = query.data?.chartData ?? [];
   const popularItems = query.data?.popularItems ?? [];
-  const recentOrders = toOrderViews(query.data?.recentOrders ?? []);
+  const recentOrders = orderViews(query.data?.recentOrders ?? []);
   const counts = board.data?.counts ?? {};
 
   if (query.isLoading) {

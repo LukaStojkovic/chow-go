@@ -1,7 +1,7 @@
 import { axiosInstance } from "@/lib/axios";
 
-export async function validatePromoCode({ code, restaurantId }) {
-  const res = await axiosInstance.post("/promo/validate", { code, restaurantId });
+export async function validatePromoCode({ code, restaurantId, fulfillment }) {
+  const res = await axiosInstance.post("/promo/validate", { code, restaurantId, ...(fulfillment ? { fulfillment } : {}) });
   return res.data.data;
 }
 

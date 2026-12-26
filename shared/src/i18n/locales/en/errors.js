@@ -102,6 +102,8 @@ export default {
   },
 
   order: {
+    fulfillmentInvalid: "Choose delivery or pickup",
+    pickupUnavailable: "This restaurant does not offer pickup",
     missingFields: "Some required fields are missing",
     cartEmpty: "Your basket is empty",
     addressNotFound: "That delivery address was not found",
@@ -216,6 +218,10 @@ export default {
     reason: "Keep the note under {{max}} characters",
   },
 
+  pickup: {
+    settingsInvalid: "The pickup discount must be a whole number from 0 to {{max}}%",
+  },
+
   menuStock: {
     invalid: "Choose in stock or sold out, and for how long",
   },
@@ -261,6 +267,7 @@ export default {
   },
 
   promoCode: {
+    notForPickup: "Free delivery codes cannot be used for pickup",
     notFound: "That code is not valid",
     inactive: "That code is not active right now",
     notStarted: "That code is not active yet",
@@ -325,6 +332,10 @@ export default {
    * these when they would otherwise have to print the server's raw message.
    */
   byCode: {
+    FULFILLMENT_INVALID: "Choose delivery or pickup",
+    PICKUP_UNAVAILABLE: "This restaurant does not offer pickup",
+    PROMO_NOT_FOR_PICKUP: "Free delivery codes cannot be used for pickup",
+    PICKUP_SETTINGS_INVALID: "The pickup discount must be a whole number from 0 to 30%",
     STOCK_INVALID: "Choose a valid stock option",
     ADDRESS_LIMIT: "You can save at most 5 addresses",
     STATUS_ACTION_INVALID: "Choose a valid status option",

@@ -50,15 +50,16 @@ describe("search matching", () => {
 
 describe("search filter params", () => {
   it("round-trips through query params and leaves defaults out", () => {
-    const filters = { openNow: true, maxDeliveryTime: "30", sort: "rating" };
-    expect(toSearchParams(filters)).toEqual({ openNow: "true", maxDeliveryTime: "30", sort: "rating" });
+    const filters = { openNow: true, pickup: true, maxDeliveryTime: "30", sort: "rating" };
+    expect(toSearchParams(filters)).toEqual({ openNow: "true", pickup: "true", maxDeliveryTime: "30", sort: "rating" });
     expect(parseSearchFilters(toSearchParams(filters))).toEqual(filters);
-    expect(toSearchParams({ openNow: false, maxDeliveryTime: "any", sort: "relevance" })).toEqual({});
+    expect(toSearchParams({ openNow: false, pickup: false, maxDeliveryTime: "any", sort: "relevance" })).toEqual({});
   });
 
   it("ignores unknown values", () => {
     expect(parseSearchFilters({ sort: "cheapest", maxDeliveryTime: "-5", openNow: "yes" })).toEqual({
       openNow: false,
+      pickup: false,
       maxDeliveryTime: "any",
       sort: "relevance",
     });

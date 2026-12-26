@@ -39,6 +39,7 @@ import { DeleteAccountDialog } from "@/components/Profile/DeleteAccountDialog";
 import { ConnectGoogle } from "@/components/Profile/ConnectGoogle";
 import { DownloadMyData } from "@/components/Profile/DownloadMyData";
 import { ClosuresCard } from "@/components/Seller/ClosuresCard";
+import { PickupCard } from "@/components/Seller/PickupCard";
 
 const LocationMapSelector = lazyNamed(
   () => import("@/components/Location/LocationMapSelector"),
@@ -528,6 +529,8 @@ export const SellerSettings = () => {
       </Card>
 
       <ClosuresCard />
+
+      <PickupCard />
 
       <Card>
         <CardHeader>

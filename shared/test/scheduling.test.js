@@ -87,6 +87,7 @@ describe("release time", () => {
       prepMinutes: undefined,
       closures: null,
       pause: null,
+      fulfillment: "delivery",
     });
     expect(schedulingInputs({}).timeZone).toBe("Europe/Belgrade");
   });

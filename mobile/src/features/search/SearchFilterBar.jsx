@@ -1,5 +1,5 @@
 import { ScrollView, View } from "react-native";
-import { Clock, SlidersHorizontal, X } from "lucide-react-native";
+import { Clock, ShoppingBag, SlidersHorizontal, X } from "lucide-react-native";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { sortOptions } from "@chowgo/shared/constants";
@@ -34,6 +34,12 @@ export function SearchFilterBar({ filters, onChange }) {
           icon={Clock}
           active={filters.openNow}
           onPress={() => set({ openNow: !filters.openNow })}
+        />
+        <Chip
+          label={t("discover:filters.pickup")}
+          icon={ShoppingBag}
+          active={Boolean(filters.pickup)}
+          onPress={() => set({ pickup: !filters.pickup })}
         />
         {["30", "45", "60"].map((minutes) => (
           <Chip

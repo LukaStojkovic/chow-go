@@ -22,6 +22,7 @@ import { Screen } from "@/components/ui/Screen";
 import { Divider, SectionHeader } from "@/components/ui/Section";
 import { Text } from "@/components/ui/Text";
 import { ScheduleEditor } from "@/features/seller/ScheduleEditor";
+import { PickupSettingsCard } from "@/features/seller/PickupSettingsCard";
 import { useOwnRestaurant, useUpdateRestaurant } from "@/hooks/Restaurants/useOwnRestaurant";
 import { useAuthStore } from "@/store/useAuthStore";
 import { toast } from "@/store/useToastStore";
@@ -276,6 +277,8 @@ export default function SellerSettings() {
             onChangeDay={(day, entry) => edit({ schedule: { ...draft.schedule, [day]: entry } })}
           />
         </Card>
+
+        <PickupSettingsCard />
 
         <Card className="p-0">
           <View className="px-4">

@@ -211,6 +211,11 @@ export function toOrderView(raw) {
     etaAt: raw.estimatedDeliveryTime || null,
     /** The delivery time a scheduled order was booked for, or null for ASAP. */
     scheduledFor: raw.scheduledFor || null,
+    fulfillment: raw.fulfillment === "pickup" ? "pickup" : "delivery",
+    isPickup: raw.fulfillment === "pickup",
+    pickupCode: raw.pickupCode || null,
+    pickupDiscount: Number(raw.pickupDiscount) || 0,
+    collectedAt: raw.collectedAt || null,
     isScheduled: status === "scheduled",
     items,
     itemCount: items.reduce((sum, line) => sum + line.quantity, 0),

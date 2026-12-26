@@ -14,7 +14,12 @@ vi.mock("@/hooks/Orders/useCreateOrder", () => ({
   useCreateOrder: () => ({ createOrder, isCreatingOrder: false }),
 }));
 vi.mock("@/features/checkout/AddressStep", () => ({
-  AddressStep: ({ outOfRange }) => (outOfRange ? <p>{`${outOfRange.addressId}: ${outOfRange.message}`}</p> : null),
+  AddressStep: ({ outOfRange }) => (
+    <div>
+      <p>address step</p>
+      {outOfRange && <p>{`${outOfRange.addressId}: ${outOfRange.message}`}</p>}
+    </div>
+  ),
 }));
 vi.mock("@/features/checkout/PromoCodeField", () => ({ PromoCodeField: () => null }));
 vi.mock("@/components/basket/UpsellRail", () => ({ UpsellRail: () => null }));
@@ -27,7 +32,7 @@ const roundTheClock = Object.fromEntries(
 const NOW = new Date(2026, 9, 9, 10, 0);
 const FIRST_SLOT = new Date(2026, 9, 9, 10, 45);
 
-function setup({ isOpenNow = true, schedule = roundTheClock } = {}) {
+function setup({ isOpenNow = true, schedule = roundTheClock, ...extra } = {}) {
   useCartStore.setState({
     items: [{ _id: "l1", lineId: "d1", menuItem: { _id: "d1", name: "Burger" }, quantity: 1, price: 900 }],
     totalPrice: 900,
@@ -41,6 +46,9 @@ function setup({ isOpenNow = true, schedule = roundTheClock } = {}) {
       isOpenNow,
       timezone: "Europe/Belgrade",
       schedule,
+      address: { street: "Knez Mihailova 1", city: "Beograd" },
+      location: { type: "Point", coordinates: [20.46, 44.81] },
+      ...extra,
     },
   });
   useDeliveryStore.setState({ selectedDeliveryAddress: { _id: "a1" } });
@@ -56,6 +64,7 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   vi.stubGlobal("scrollTo", vi.fn());
   createOrder.mockReset();
+  window.sessionStorage.clear();
 });
 
 afterEach(() => {
@@ -149,5 +158,47 @@ describe("CheckoutPage delivery radius", () => {
     expect(screen.getByText("a1: Too far.")).toBeInTheDocument();
     expect(placeOrder()).toBeDisabled();
     expect(screen.getAllByText("Choose an address this restaurant delivers to.").length).toBeGreaterThan(0);
+  });
+});
+
+describe("CheckoutPage pickup", () => {
+  it("hides the delivery or pickup choice when the restaurant does not offer pickup", () => {
+    setup();
+    expect(screen.queryByRole("radio", { name: /pickup/i })).not.toBeInTheDocument();
+    expect(screen.getByText("address step")).toBeInTheDocument();
+  });
+
+  it("drops the address, speed and tip steps and sends a pickup order", async () => {
+    const user = setup({ pickup: { enabled: true, discountPercent: 10 } });
+    const pickupOption = screen.getByRole("radio", { name: /pickup/i });
+    expect(within(pickupOption.closest("label")).getByText("−10%")).toBeInTheDocument();
+
+    await user.click(pickupOption);
+
+    expect(screen.queryByText("address step")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Tip your courier" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: /priority/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Collect from" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /get directions/i })).toHaveAttribute(
+      "href",
+      "https://www.google.com/maps/dir/?api=1&destination=44.81,20.46",
+    );
+    expect(screen.getAllByText("Pay at the counter (cash or card)").length).toBeGreaterThan(0);
+    expect(screen.getByRole("group", { name: "Pickup time" })).toBeInTheDocument();
+    expect(screen.getByText("Pickup discount")).toBeInTheDocument();
+    expect(screen.queryByText("Delivery", { selector: "dt" })).not.toBeInTheDocument();
+
+    await user.click(placeOrder());
+    const body = createOrder.mock.calls[0][0];
+    expect(body).toMatchObject({ restaurantId: "r1", fulfillment: "pickup", paymentMethod: "cash" });
+    expect(body).not.toHaveProperty("deliveryAddressId");
+    expect(body).not.toHaveProperty("tip");
+  });
+
+  it("remembers the pickup choice for the restaurant during the session", () => {
+    window.sessionStorage.setItem("chowgo:fulfillment:r1", "pickup");
+    setup({ pickup: { enabled: true, discountPercent: 0 } });
+    expect(screen.getByRole("radio", { name: /pickup/i })).toBeChecked();
+    expect(screen.queryByText("address step")).not.toBeInTheDocument();
   });
 });

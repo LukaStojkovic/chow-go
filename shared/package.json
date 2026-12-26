@@ -21,6 +21,7 @@
     "./menuItemSchema": "./src/menuItemSchema.js",
     "./menuOptions": "./src/menuOptions.js",
     "./money": "./src/money.js",
+    "./pickup": "./src/pickup.js",
     "./promoCode": "./src/promoCode.js",
     "./promotion": "./src/promotion.js",
     "./schedule": "./src/schedule.js",

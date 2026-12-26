@@ -31,3 +31,11 @@ export async function getStatus(req, res) {
 export async function setStatus(req, res) {
   res.status(200).json({ status: "success", data: await statusService.applyStatusAction(req.user._id, req.body) });
 }
+
+export async function getPickup(req, res) {
+  res.status(200).json({ status: "success", data: await statusService.getPickupSettings(req.user._id) });
+}
+
+export async function setPickup(req, res) {
+  res.status(200).json({ status: "success", data: await statusService.setPickupSettings(req.user._id, req.body) });
+}

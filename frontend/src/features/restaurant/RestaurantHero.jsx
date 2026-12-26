@@ -21,7 +21,7 @@ import {
   MetaDot,
   RatingDisplay,
 } from "@/components/common/Meta";
-import { AvailabilityBadge } from "@/components/common/StatusBadges";
+import { AvailabilityBadge, PickupBadge } from "@/components/common/StatusBadges";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -70,6 +70,7 @@ export function RestaurantHero({
                 {t("availability.preorderShort")}
               </Badge>
             )}
+            <PickupBadge pickup={restaurant.pickup} size="lg" />
           </div>
           <p className="text-body text-muted-foreground">{restaurant.cuisine}</p>
         </div>

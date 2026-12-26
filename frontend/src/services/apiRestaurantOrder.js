@@ -86,3 +86,13 @@ export async function updateOrderStatus(orderId, status) {
     throw err;
   }
 }
+
+export async function markOrderCollected(orderId) {
+  try {
+    const res = await axiosInstance.patch(`/restaurant/orders/${orderId}/collected`);
+    return res.data;
+  } catch (err) {
+    console.error("Error marking order collected:", err);
+    throw err;
+  }
+}

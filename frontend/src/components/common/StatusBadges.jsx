@@ -6,12 +6,13 @@
  * same sentence a sighted user reads.
  */
 
-import { CircleCheck, CircleX, Clock, Tag, Truck, UtensilsCrossed } from "lucide-react";
+import { CircleCheck, CircleX, Clock, ShoppingBag, Tag, Truck, UtensilsCrossed } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { statusMeta } from "@chowgo/shared/adapters/order";
+import { pickupStatusText } from "@/features/orders/pickup";
 
 /** Order status -> badge variant. Tones come from the adapter, not from here. */
 const TONE_TO_VARIANT = {
@@ -41,17 +42,18 @@ const STATUS_ICON = {
  * @param {"sm"|"md"|"lg"} [props.size]
  * @param {boolean} [props.withIcon]
  */
-export function OrderStatusBadge({ status, size = "md", withIcon = true, className }) {
+export function OrderStatusBadge({ status, size = "md", withIcon = true, isPickup = false, className }) {
   // `useTranslation` is called for its re-render on language change; the copy
   // itself comes from the adapter so a badge and a timeline node cannot differ.
   useTranslation("order");
   const meta = statusMeta(status);
+  const label = (isPickup && pickupStatusText(status)?.label) || meta.label;
   const Icon = STATUS_ICON[status] || Clock;
 
   return (
     <Badge variant={TONE_TO_VARIANT[meta.tone] || "default"} size={size} className={className}>
       {withIcon && <Icon aria-hidden="true" />}
-      {meta.label}
+      {label}
     </Badge>
   );
 }
@@ -124,6 +126,30 @@ export function PromoBadge({ percent, label, size = "md", className }) {
       <Tag aria-hidden="true" />
       <span className="sr-only">{t("promotions.srPrefix")} </span>
       {label ? `${label} · -${percent}%` : `-${percent}%`}
+    </Badge>
+  );
+}
+
+/**
+ * @param {Object} props
+ * @param {{ enabled: boolean, discountPercent: number } | null | undefined} props.pickup
+ * @param {"sm"|"md"|"lg"} [props.size]
+ */
+export function PickupBadge({ pickup, size = "md", variant = "outline", className }) {
+  const { t } = useTranslation("restaurant");
+  if (!pickup?.enabled) return null;
+  const percent = pickup.discountPercent > 0 ? pickup.discountPercent : 0;
+
+  return (
+    <Badge
+      variant={variant}
+      size={size}
+      className={className}
+      title={percent ? t("pickup.a11yDiscount", { percent }) : t("pickup.a11y")}
+    >
+      <ShoppingBag aria-hidden="true" />
+      <span aria-hidden="true">{percent ? t("pickup.badgeDiscount", { percent }) : t("pickup.badge")}</span>
+      <span className="sr-only">{percent ? t("pickup.a11yDiscount", { percent }) : t("pickup.a11y")}</span>
     </Badge>
   );
 }

@@ -424,6 +424,18 @@ export default {
       title: "U pripremi",
       body: "Porudžbina #{{number}} se priprema",
     },
+    order_confirmed_pickup: {
+      title: "Porudžbina prihvaćena",
+      body: "Porudžbina #{{number}} se priprema za preuzimanje",
+    },
+    order_ready_pickup: {
+      title: "Spremno za preuzimanje",
+      body: "Porudžbina #{{number}} je spremna. Pokažite kod {{code}} na kasi.",
+    },
+    order_delivered_pickup: {
+      title: "Prijatno",
+      body: "Preuzeli ste porudžbinu #{{number}}",
+    },
     order_ready: {
       title: "Porudžbina spremna",
       body: "Porudžbina #{{number}} je spremna i čeka kurira",
@@ -460,5 +472,38 @@ export default {
     channelOrdersHint: "Potvrde, preuzimanja i dostave za porudžbine u toku.",
     channelPromotions: "Ponude i novosti",
     channelPromotionsHint: "Akcije i novi restorani. Nikada obaveštenja o porudžbinama.",
+  },
+  pickup: {
+    label: "Lično preuzimanje",
+    code: "Kod za preuzimanje",
+    codeHint: "Pokažite ovaj kod na kasi",
+    readyAround: "Spremno oko {{time}}",
+    readyLabel: "Spremno na kasi",
+    readyNow: "Spremno sada",
+    collectFrom: "Preuzimate u",
+    directions: "Uputstva za put",
+    payAtCounter: "Plaćate na kasi (gotovinom ili karticom)",
+    noShowHint: "Preuzmite porudžbinu u roku od {{minutes}} minuta od kada bude spremna, inače će biti otkazana.",
+    notCollected: "Porudžbina nije preuzeta na vreme",
+    status: {
+      ready: {
+        label: "Spremno za preuzimanje",
+        description: "Porudžbina vas čeka na kasi. Pokažite svoj kod.",
+      },
+      delivered: {
+        label: "Preuzeto",
+        description: "Preuzeli ste porudžbinu. Prijatno.",
+      },
+    },
+    step: {
+      ready: {
+        label: "Spremno za preuzimanje",
+        description: "Porudžbina vas čeka na kasi.",
+      },
+      collected: {
+        label: "Preuzeto",
+        description: "Preuzeli ste porudžbinu.",
+      },
+    },
   },
 };

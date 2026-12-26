@@ -199,6 +199,10 @@ const restaurantSchema = new mongoose.Schema(
     },
     // Short-term overrides set from the seller's status control
     // (@chowgo/shared/restaurantStatus). Both expire on their own.
+    pickup: {
+      enabled: { type: Boolean, default: false },
+      discountPercent: { type: Number, min: 0, max: 30, default: 0 },
+    },
     pause: {
       until: { type: Date, default: null },
       indefinite: { type: Boolean, default: false },

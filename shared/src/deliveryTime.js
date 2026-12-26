@@ -12,9 +12,9 @@ import { deliverySlots, firstDeliverySlot, schedulingInputs } from "./scheduling
 const isLive = (raw) => Boolean(raw?.isActive) && (!raw.approvalStatus || raw.approvalStatus === "approved");
 
 /** The delivery times a customer can pick for this restaurant document. */
-export function slotsFor(raw, now = new Date()) {
+export function slotsFor(raw, now = new Date(), fulfillment = "delivery") {
   if (!isLive(raw)) return [];
-  return deliverySlots(schedulingInputs(raw), new Date(now));
+  return deliverySlots(schedulingInputs(raw, fulfillment), new Date(now));
 }
 
 /** Closed now, but still taking orders for later. */

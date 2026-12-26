@@ -10,6 +10,7 @@ import { Divider } from "@/components/ui/Section";
 import { Text } from "@/components/ui/Text";
 import { formatScheduledFor } from "@chowgo/shared/deliveryTime";
 import { STATUS_BADGE_TONE, shortStatus } from "./orderStatus";
+import { ShoppingBag } from "lucide-react-native";
 import { useMotion } from "@/theme/motion";
 import { useTokens } from "@/theme/useTokens";
 
@@ -56,13 +57,20 @@ export function OrderCard({ order, onPress, onReorder, isReordering }) {
         <Badge tone={STATUS_BADGE_TONE[order.statusTone] ?? "neutral"} size="sm">
           {shortStatus(order)}
         </Badge>
+        {order.isPickup ? (
+          <Badge tone="info" size="sm" icon={ShoppingBag}>
+            {t("order:pickup.label")}
+          </Badge>
+        ) : null}
         {order.isScheduled && order.scheduledFor ? (
           <Text variant="label-sm" tone="muted" numberOfLines={1} className="shrink">
             {formatScheduledFor(order.scheduledFor)}
           </Text>
         ) : eta && !eta.isLate ? (
           <Text variant="label-sm" tone="muted">
-            {t("order:eta.around", { time: formatTime(eta.at) })}
+            {order.isPickup
+              ? t("order:pickup.readyAround", { time: formatTime(eta.at) })
+              : t("order:eta.around", { time: formatTime(eta.at) })}
           </Text>
         ) : null}
       </View>

@@ -127,3 +127,9 @@ export async function cancelRestaurantOrder(req, res, next) {
     next(error);
   }
 }
+
+export async function collectOrder(req, res) {
+  const restaurant = await orderService.getRestaurantByUserId(req.user._id);
+  const order = await orderService.collectOrderOperation(req.params.orderId, restaurant._id);
+  res.status(200).json({ status: "success", data: { order } });
+}

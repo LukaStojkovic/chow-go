@@ -3,7 +3,8 @@ import { useTranslation } from "react-i18next";
 import { RefreshControl, ScrollView, View } from "react-native";
 import { FlashList } from "@shopify/flash-list";
 import { router } from "expo-router";
-import { ACTIVE_STATUS_FILTER, toOrderViews } from "@chowgo/shared/adapters/order";
+import { ACTIVE_STATUS_FILTER } from "@chowgo/shared/adapters/order";
+import { orderViews } from "@/features/pickup/pickupOrder";
 import { errorMessage } from "@/api/client";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { Skeleton } from "@/components/feedback/Skeleton";
@@ -18,7 +19,7 @@ import { SectionHeader } from "@/components/ui/Section";
 import { ReceiptText } from "lucide-react-native";
 import { RestaurantStatusChip } from "@/features/seller/RestaurantStatusControl";
 import { SellerOrderCard } from "@/features/seller/SellerOrderCard";
-import { useSellerOrders, useUpdateOrderStatus } from "@/hooks/SellerOrders/useSellerOrders";
+import { useMarkCollected, useSellerOrders, useUpdateOrderStatus } from "@/hooks/SellerOrders/useSellerOrders";
 import { useSocket } from "@/realtime/SocketProvider";
 import { toast } from "@/store/useToastStore";
 import { useRefreshTint } from "@/theme/useRefreshTint";
@@ -40,6 +41,7 @@ export default function SellerOrdersScreen() {
   const [search, setSearch] = useState("");
   const { isConnected } = useSocket();
   const advance = useUpdateOrderStatus();
+  const collect = useMarkCollected();
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(text.trim()), 350);
@@ -48,7 +50,7 @@ export default function SellerOrdersScreen() {
 
   const active = FILTERS.find((entry) => entry.key === filter) ?? FILTERS[0];
   const query = useSellerOrders({ status: active.status, search: search || undefined, limit: 30 });
-  const orders = toOrderViews(query.data?.orders ?? []);
+  const orders = orderViews(query.data?.orders ?? []);
   const counts = query.data?.counts ?? {};
 
   return (
@@ -104,7 +106,7 @@ export default function SellerOrdersScreen() {
         keyExtractor={(order) => order.id}
         contentContainerClassName="px-5 pb-32"
         ItemSeparatorComponent={listGap(3)}
-        extraData={advance.isPending ? advance.variables?.orderId : null}
+        extraData={advance.isPending ? advance.variables?.orderId : collect.isPending ? collect.variables?.orderId : null}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -116,7 +118,18 @@ export default function SellerOrdersScreen() {
         renderItem={({ item }) => (
           <SellerOrderCard
             order={item}
-            isBusy={advance.isPending && advance.variables?.orderId === item.id}
+            isBusy={
+              (advance.isPending && advance.variables?.orderId === item.id) ||
+              (collect.isPending && collect.variables?.orderId === item.id)
+            }
+            onCollect={async () => {
+              try {
+                await collect.mutateAsync({ orderId: item.id });
+                toast.success(t("seller:pickup.collected"));
+              } catch (error) {
+                toast.error(t("seller:pickup.collectFailed"), { description: errorMessage(error) });
+              }
+            }}
             onPress={() => router.push(`/(seller)/incoming/${item.id}`)}
             onOpen={() => router.push(`/(seller)/order/${item.id}`)}
             onAdvance={async (status) => {

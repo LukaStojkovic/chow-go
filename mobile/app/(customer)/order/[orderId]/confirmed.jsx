@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated from "react-native-reanimated";
 import { CheckCircle2 } from "lucide-react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { estimateArrival, toOrderView } from "@chowgo/shared/adapters/order";
+import { estimateArrival } from "@chowgo/shared/adapters/order";
 import { formatPrice } from "@chowgo/shared/format";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -15,6 +15,8 @@ import { Text } from "@/components/ui/Text";
 import { ArrivalEstimate } from "@/features/orders/ArrivalEstimate";
 import { ScheduledFor } from "@/features/orders/ScheduledFor";
 import { useOrder } from "@/hooks/Orders/useOrders";
+import { PickupCode } from "@/features/pickup/PickupLocation";
+import { orderView } from "@/features/pickup/pickupOrder";
 import { useMotion } from "@/theme/motion";
 import { useTokens } from "@/theme/useTokens";
 
@@ -44,7 +46,7 @@ export default function OrderConfirmed() {
   const motion = useMotion();
   const insets = useSafeAreaInsets();
 
-  const order = data ? toOrderView(data) : null;
+  const order = data ? orderView(data) : null;
 
   return (
     <View className="flex-1 bg-background">
@@ -100,6 +102,13 @@ export default function OrderConfirmed() {
               </Text>
               <Text variant="price-lg">{formatPrice(order.pricing?.total ?? 0)}</Text>
             </View>
+
+            {order.isPickup && order.pickupCode ? (
+              <>
+                <Divider />
+                <PickupCode code={order.pickupCode} compact />
+              </>
+            ) : null}
 
             {estimateArrival(order) ? (
               <>

@@ -15,6 +15,8 @@ export function shortStatus(order) {
   const status = order?.status;
   if (!status) return order?.statusLabel ?? "";
 
+  if (order.isPickup && status === "ready") return t("order:pickup.status.ready.label");
+  if (order.isPickup && status === "delivered") return t("order:pickup.status.delivered.label");
   // Resolved on every call rather than held in a table: this module is
   // imported before a language exists, and the badge has to follow a switch.
   return t(`order:short.${status}`, { defaultValue: order?.statusLabel ?? "" });

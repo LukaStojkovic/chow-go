@@ -7,8 +7,10 @@ import {
   downloadOrdersCsv,
   downloadPayoutCsv,
   getClosures,
+  getPickupSettings,
   getPayouts,
   saveClosures,
+  savePickupSettings,
 } from "@/services/apiSellerReports";
 
 const csvHandlers = {
@@ -44,6 +46,21 @@ export function useSaveClosures() {
     onSuccess: (data) => {
       queryClient.setQueryData(["sellerClosures"], data);
       toast.success(t("seller:closures.saved"));
+    },
+  });
+}
+
+export function useSellerPickup() {
+  return useQuery({ queryKey: ["sellerPickup"], queryFn: getPickupSettings });
+}
+
+export function useSavePickup() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: savePickupSettings,
+    onSuccess: (data) => {
+      queryClient.setQueryData(["sellerPickup"], data);
+      toast.success(t("seller:pickup.settings.saved"));
     },
   });
 }

@@ -67,7 +67,7 @@ every one listed in its `check:all` script against a throwaway in-memory MongoDB
 no running server and never touching a real database. Run it after any change to the
 order lifecycle, auth, or pricing. Individually: `check:observability`, `check:reset`,
 `check:google-linking`, `check:google`, `check:google-link`, `check:deletion`, `check:account-data`, `check:admin`, `check:page-meta`, `check:courier-access`,
-`check:cancel`, `check:transitions`, `check:rating`, `check:money`, `check:earnings`, `check:checkout`, `check:promo`, `check:cart-quantity`, `check:menu-options`, `check:restaurant-location`, `check:menu-layout`, `check:upsell`, `check:scheduled`, `check:eta`, `check:referral`, `check:reviews`, `check:pagination`, `check:search`, `check:discover-search`, `check:collections`, `check:seller-reports`, `check:restaurant-status`, `check:menu-stock`, `check:schema`,
+`check:cancel`, `check:transitions`, `check:rating`, `check:money`, `check:earnings`, `check:checkout`, `check:promo`, `check:cart-quantity`, `check:menu-options`, `check:restaurant-location`, `check:menu-layout`, `check:upsell`, `check:scheduled`, `check:eta`, `check:referral`, `check:reviews`, `check:pagination`, `check:search`, `check:discover-search`, `check:collections`, `check:seller-reports`, `check:restaurant-status`, `check:menu-stock`, `check:pickup`, `check:schema`,
 `check:images`, `check:upload-cleanup`, `check:geocoding`, `check:sessions`, `check:auth-abuse`, `check:push`, `check:push-tokens`, `check:schedule`.
 Scripts that spawn `index.js` pass `MAIL_DISABLED=true`, which makes `utils/mail.js` a no-op;
 without it they send real mail through the Gmail account in `.env`.
@@ -233,6 +233,30 @@ The customer menu (`getMenuByCategories`) returns the seller's non-empty section
 ## Referrals
 
 Every customer gets an 8-character invite code (`User.referralCode`, created on first `GET /api/referrals/me`; alphabet without 0/O/1/I). A new customer applies a friend's code with `POST /api/referrals/apply` before their first placed order (cancelled and rejected ones don't count) and immediately gets a first-order personal voucher; when that friend's first order is **delivered**, `courierOrder.service.js#markDeliveredOperation` calls `referral.service.js#rewardReferrerSafely` (fire-and-forget) and the referrer gets one. Amounts and validity live in `@chowgo/shared/referral` (RSD: 300 each, friend's minimum 1000; EUR/USD 3/3/10; 30 and 60 days). One `Referral` row per invited customer (`referred` unique), moved `pending → rewarded` by a conditional update so a reward is paid once; past 20 rewards in 30 days it becomes `capped` instead. Vouchers come from `promoCode.service.js#createPersonalVoucher` (shared with support's `issueVoucher`) with `sourceReferral` set. Refusals: `REFERRAL_INVALID_CODE` / `_OWN_CODE` / `_ALREADY_APPLIED` (409) / `_NOT_NEW` / `_CUSTOMER_ONLY` (403); apply shares `promoLimiter`. The share link is the web's `/invite/<code>` (`referralLink`). `check:referral` covers it. Loyalty or a subscription is not built.
+
+## Pickup (takeaway)
+
+A customer can collect an order at the counter instead of having it delivered. They pay there, by cash or card. `@chowgo/shared/pickup` holds the rules: `pickupSettings`, `pickupDiscountFor`, `normalizePickupSettings`, `generatePickupCode` and `PICKUP_LIMITS`.
+
+- **Restaurant settings.** `Restaurant.pickup` is `{enabled, discountPercent}`. It is off by default; each restaurant turns it on itself through `GET`/`PUT /api/restaurant/pickup` (seller-only). The discount is a whole number from 0 to 30 and is funded by the restaurant. The refusal is `PICKUP_SETTINGS_INVALID`.
+- **Placing the order.** `createOrder` takes `fulfillment: "pickup"`, which needs no `deliveryAddressId`.
+  - It refuses with `PICKUP_UNAVAILABLE` when the restaurant has pickup off, and with `FULFILLMENT_INVALID` for an unknown value.
+  - There is no delivery fee, priority fee or tip, and no delivery-radius check. The service fee stays, and `pickupDiscount` comes off the subtotal.
+  - The order stores a 4-digit `pickupCode`, which is informative only; nothing checks it.
+  - `estimatedDeliveryTime` is the time the food will be ready at the counter (prep only, no ride), both at placement and when the seller accepts.
+  - `buildPriceBreakdown({ fulfillment, pickupDiscountPercent })` gives the clients the same total.
+- **Promo codes.** A `free_delivery` code is refused for pickup (`PROMO_NOT_FOR_PICKUP`). Other codes stack with the pickup discount. `POST /api/promo/validate` takes `fulfillment` too.
+- **Booked for later.** A scheduled pickup reaches the kitchen prep time before the chosen slot, with no travel time. `schedulingInputs(restaurant, "pickup")` and `slotsFor(raw, now, "pickup")` build those slots.
+- **No courier.** Pickup orders are never in the courier pool: every pool query filters `fulfillment: {$ne: "pickup"}`, and marking one ready fires no pool event.
+- **Collection.** The seller marks the order collected with `PATCH /api/restaurant/orders/:id/collected`, a conditional move from `ready` that only applies to pickup orders. It ends as `delivered` with `collectedAt` set, so earnings, payouts, ratings and referral rewards all treat it as a finished order.
+- **No-show.** `orderRecovery.service.js#closeUncollectedPickups` cancels a pickup still `ready` after `PICKUP_LIMITS.noShowMinutes` (90). It does this as the restaurant, which also gives back any promo use.
+- **Money.** The pickup discount comes out of the restaurant's share: `RESTAURANT_DISCOUNT_EXPR` and `restaurantEarningsOf` both include `pickupDiscount`.
+- **What customers see.**
+  - When the order is accepted, ready or collected, they get their own messages: `order:notification.<type>_pickup`, and the ready one includes the code.
+  - `toRestaurantView().pickup` and `toOrderView()` (`fulfillment`, `isPickup`, `pickupCode`, `pickupDiscount`) expose pickup to the clients.
+  - Search takes `pickup=true`.
+- **Order model.** `Order.deliveryAddress` is now required only for delivery, and the snapshot's `location.type` no longer has a default, because a bare `{type: "Point"}` broke the 2dsphere index.
+- **Testing.** `check:pickup` covers all of it.
 
 ## Busy and pause mode
 

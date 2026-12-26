@@ -12,7 +12,7 @@ import { Text } from "@/components/ui/Text";
 import { useMyVouchers, useValidatePromo } from "@/hooks/Promo/usePromo";
 import { useTokens } from "@/theme/useTokens";
 
-export function PromoCodeField({ restaurantId, currency, applied, onApply, onRemove }) {
+export function PromoCodeField({ restaurantId, fulfillment = "delivery", currency, applied, onApply, onRemove }) {
   const { t } = useTranslation(["promo"]);
   const { color } = useTokens();
   const [draft, setDraft] = useState("");
@@ -25,7 +25,7 @@ export function PromoCodeField({ restaurantId, currency, applied, onApply, onRem
     if (!code || !restaurantId) return;
     setError(null);
     validate.mutate(
-      { code, restaurantId },
+      { code, restaurantId, fulfillment },
       {
         onSuccess: (result) => {
           setDraft("");

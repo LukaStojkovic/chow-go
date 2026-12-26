@@ -4,8 +4,8 @@ import { Linking, ScrollView, View } from "react-native";
 import { Image } from "expo-image";
 import { CircleHelp, MapPin, MessageSquare, NotebookPen, Phone, Star } from "lucide-react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { toOrderView } from "@chowgo/shared/adapters/order";
 import { formatPrice } from "@chowgo/shared/format";
+import { PICKUP_LIMITS } from "@chowgo/shared/pickup";
 import { errorMessage } from "@/api/client";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { Skeleton } from "@/components/feedback/Skeleton";
@@ -21,6 +21,8 @@ import { OrderStatusTimeline } from "@/features/orders/OrderStatusTimeline";
 import { OrderTrackingMap } from "@/features/orders/OrderTrackingMap";
 import { ScheduledFor } from "@/features/orders/ScheduledFor";
 import { CancelOrderPrompt } from "@/features/orders/CancelOrderPrompt";
+import { PickupCode, PickupLocation } from "@/features/pickup/PickupLocation";
+import { orderView } from "@/features/pickup/pickupOrder";
 import { useCancelOrder, useOrder } from "@/hooks/Orders/useOrders";
 import { toast } from "@/store/useToastStore";
 import { useTokens } from "@/theme/useTokens";
@@ -78,7 +80,7 @@ export default function OrderTracking() {
     );
   }
 
-  const order = toOrderView(data);
+  const order = orderView(data);
   const cancelled = order.lifecycle === "cancelled";
 
   return (
@@ -134,10 +136,21 @@ export default function OrderTracking() {
           )}
         </Card>
 
-        {/* Renders itself away unless a courier is assigned and moving. */}
-        <OrderTrackingMap order={data} onRouteSeconds={setRouteSeconds} />
+        {order.isPickup ? (
+          <Card className="gap-4">
+            {!cancelled ? <PickupCode code={order.pickupCode} /> : null}
+            {order.status === "ready" ? (
+              <Text variant="body-sm" tone="muted">
+                {t("order:pickup.noShowHint", { minutes: PICKUP_LIMITS.noShowMinutes })}
+              </Text>
+            ) : null}
+            <PickupLocation location={order.pickupLocation} title={t("order:pickup.collectFrom")} />
+          </Card>
+        ) : (
+          <OrderTrackingMap order={data} onRouteSeconds={setRouteSeconds} />
+        )}
 
-        {order.courier ? (
+        {order.courier && !order.isPickup ? (
           <Card className="gap-3">
             <View className="flex-row items-center gap-3">
               <View className="h-14 w-14 overflow-hidden rounded-full bg-muted">
@@ -216,7 +229,9 @@ export default function OrderTracking() {
                 {t("common:count.items", { count: order.itemCount })}
               </Text>
             </View>
-            <Badge tone="neutral">{order.paymentMethodLabel}</Badge>
+            <Badge tone="neutral">
+              {order.isPickup ? t("order:pickup.payAtCounter") : order.paymentMethodLabel}
+            </Badge>
           </View>
 
           <Divider />

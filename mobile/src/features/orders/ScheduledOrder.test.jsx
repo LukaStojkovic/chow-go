@@ -19,6 +19,7 @@ jest.mock("@/components/feedback/routeErrorBoundary", () => ({
   __esModule: true,
   makeRouteErrorBoundary: () => () => null,
 }));
+jest.mock("@/components/map/Map", () => ({ __esModule: true, Map: () => null, MapMarker: () => null, toRegion: () => null }));
 jest.mock("@/features/orders/OrderTrackingMap", () => ({ __esModule: true, OrderTrackingMap: () => null }));
 jest.mock("@/hooks/Orders/useOrders", () => ({
   __esModule: true,

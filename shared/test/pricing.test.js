@@ -30,9 +30,24 @@ describe("buildPriceBreakdown", () => {
       priorityFee: 0,
       tip: 0,
       discount: 0,
+      pickupDiscount: 0,
+      fulfillment: "delivery",
       tax: 0,
       total: 1400,
     });
+  });
+
+  it("drops delivery, priority and tip for pickup and takes the pickup discount", () => {
+    const view = buildPriceBreakdown({
+      subtotal: 1005,
+      currency: "RSD",
+      fulfillment: "pickup",
+      deliveryType: "priority",
+      tip: 200,
+      pickupDiscountPercent: 10,
+    });
+    expect(view).toMatchObject({ deliveryFee: 0, priorityFee: 0, tip: 0, serviceFee: 150, pickupDiscount: 100.5, fulfillment: "pickup" });
+    expect(view.total).toBe(1054.5);
   });
 
   it("adds the priority fee, tip and subtracts a discount", () => {

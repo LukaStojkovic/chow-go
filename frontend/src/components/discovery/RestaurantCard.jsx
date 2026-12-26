@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 import { hoverLift, listItem } from "@/lib/motion";
 import { SmartImage } from "@/components/common/SmartImage";
 import { FavoriteButton } from "@/components/common/FavoriteButton";
-import { AvailabilityBadge } from "@/components/common/StatusBadges";
+import { AvailabilityBadge, PickupBadge } from "@/components/common/StatusBadges";
 import {
   DeliveryEstimate,
   DeliveryFee,
@@ -161,6 +161,7 @@ export function RestaurantCard({
           )}
           <MetaDot />
           <DeliveryFee fee={restaurant.deliveryFee} />
+          <PickupBadge pickup={restaurant.pickup} size="sm" />
           {/* Distance is one of the signals people compare on, so it is shown
               wherever the API provides it. The row wraps rather than truncates
               on a narrow card. */}

@@ -18,6 +18,7 @@ import { buildPriceBreakdown, pricingFor } from "@chowgo/shared/adapters/pricing
 import { fractionDigitsFor } from "@chowgo/shared/currency";
 import { computePromoDiscount } from "@chowgo/shared/promoCode";
 import { SCHEDULING } from "@chowgo/shared/scheduling";
+import { pickupSettings } from "@chowgo/shared/pickup";
 import useCartStore from "@/store/useCartStore";
 import { useDeliveryStore } from "@/store/useDeliveryStore";
 import { useCreateOrder } from "@/hooks/Orders/useCreateOrder";
@@ -36,8 +37,28 @@ import { AddressStep } from "@/features/checkout/AddressStep";
 import { OrderSummaryCard } from "@/features/checkout/OrderSummaryCard";
 import { PromoCodeField } from "@/features/checkout/PromoCodeField";
 import { DeliveryTimeStep } from "@/features/checkout/DeliveryTimeStep";
+import { FulfillmentToggle } from "@/features/checkout/FulfillmentToggle";
+import { PickupLocationStep } from "@/features/checkout/PickupLocationStep";
 import { UpsellRail } from "@/components/basket/UpsellRail";
 import { LegalConsent } from "@/components/common/LegalConsent";
+
+const FULFILLMENT_KEY = "chowgo:fulfillment:";
+
+function readFulfillment(restaurantId) {
+  try {
+    return window.sessionStorage.getItem(FULFILLMENT_KEY + restaurantId) === "pickup" ? "pickup" : "delivery";
+  } catch {
+    return "delivery";
+  }
+}
+
+function writeFulfillment(restaurantId, value) {
+  try {
+    window.sessionStorage.setItem(FULFILLMENT_KEY + restaurantId, value);
+  } catch {
+    // Storage can be unavailable; the choice then lasts only for this page.
+  }
+}
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
@@ -60,14 +81,32 @@ export default function CheckoutPage() {
   const [scheduleError, setScheduleError] = useState(null);
   const [refreshedAt, setRefreshedAt] = useState(0);
   const [outOfRange, setOutOfRange] = useState(null);
+  const [fulfillmentChoices, setFulfillmentChoices] = useState({});
   const tick = useNow(60000);
+
+  const pickup = pickupSettings(restaurant);
+  const restaurantId = restaurant?._id;
+  const chosenFulfillment = restaurantId
+    ? (fulfillmentChoices[restaurantId] ?? readFulfillment(restaurantId))
+    : "delivery";
+  const fulfillment = pickup.enabled && chosenFulfillment === "pickup" ? "pickup" : "delivery";
+  const isPickup = fulfillment === "pickup";
+
+  const handleFulfillmentChange = (next) => {
+    if (!restaurantId || next === fulfillment) return;
+    setFulfillmentChoices((current) => ({ ...current, [restaurantId]: next }));
+    writeFulfillment(restaurantId, next);
+    setAppliedPromo(null);
+    setChosenSlot(null);
+    setScheduleError(null);
+  };
 
   useEffect(() => {
     fetchCart();
   }, [fetchCart]);
 
   const slotsNow = useMemo(() => new Date(Math.max(tick, refreshedAt)), [tick, refreshedAt]);
-  const slots = useMemo(() => slotsFor(restaurant, slotsNow), [restaurant, slotsNow]);
+  const slots = useMemo(() => slotsFor(restaurant, slotsNow, fulfillment), [restaurant, slotsNow, fulfillment]);
   const isClosedNow = Boolean(restaurant) && !restaurant.isOpenNow;
   const effectiveTiming = isClosedNow ? "later" : timing;
   const isScheduled = effectiveTiming === "later";
@@ -75,39 +114,50 @@ export default function CheckoutPage() {
     isScheduled && chosenSlot && slots.some((slot) => slot.toISOString() === chosenSlot)
       ? chosenSlot
       : null;
-  const effectiveDeliveryType = isScheduled ? "standard" : deliveryType;
+  const effectiveDeliveryType = isScheduled || isPickup ? "standard" : deliveryType;
+  const effectiveTip = isPickup ? 0 : tipAmount;
 
   const lines = useMemo(() => toBasketLines(items), [items]);
   const discount = appliedPromo
-    ? computePromoDiscount({ promo: appliedPromo.promo, subtotal: totalPrice, deliveryFee: fees.deliveryFee })
+    ? computePromoDiscount({ promo: appliedPromo.promo, subtotal: totalPrice, deliveryFee: isPickup ? 0 : fees.deliveryFee })
     : 0;
   const pricing = useMemo(
     () => ({
       ...buildPriceBreakdown({
         subtotal: totalPrice,
         deliveryType: effectiveDeliveryType,
-        tip: tipAmount,
+        tip: effectiveTip,
         discount,
         currency: fees.currency,
+        fulfillment,
+        pickupDiscountPercent: pickup.discountPercent,
       }),
       promoCode: appliedPromo?.code ?? null,
     }),
-    [totalPrice, effectiveDeliveryType, tipAmount, discount, fees.currency, appliedPromo?.code],
+    [totalPrice, effectiveDeliveryType, effectiveTip, discount, fees.currency, fulfillment, pickup.discountPercent, appliedPromo?.code],
   );
 
   const blockers = [];
-  if (!selectedDeliveryAddress) blockers.push(t("checkout.blockers.address"));
-  else if (outOfRange?.addressId === selectedDeliveryAddress._id) {
+  if (!isPickup && !selectedDeliveryAddress) blockers.push(t("checkout.blockers.address"));
+  else if (!isPickup && outOfRange?.addressId === selectedDeliveryAddress._id) {
     blockers.push(t("addressForm.outOfRangeBlocker"));
   }
   if (!paymentMethod) blockers.push(t("checkout.blockers.payment"));
   if (!restaurant?._id) blockers.push(t("checkout.blockers.restaurant"));
   if (isScheduled && !scheduledFor) {
-    blockers.push(
-      slots.length > 0
-        ? t("schedule.pickTime")
-        : t("schedule.noSlots", { days: SCHEDULING.maxDaysAhead }),
-    );
+    if (isPickup) {
+      blockers.push(
+        slots.length > 0
+          ? t("pickup.pickTime")
+          : t("pickup.noSlots", { days: SCHEDULING.maxDaysAhead }),
+      );
+    } else {
+      blockers.push(
+        slots.length > 0
+          ? t("schedule.pickTime")
+          : t("schedule.noSlots", { days: SCHEDULING.maxDaysAhead }),
+      );
+    }
   }
 
   const handleTimingChange = (next) => {
@@ -125,11 +175,11 @@ export default function CheckoutPage() {
 
     createOrder({
       restaurantId: restaurant._id,
-      deliveryAddressId: selectedDeliveryAddress._id,
+      ...(isPickup
+        ? { fulfillment: "pickup" }
+        : { deliveryAddressId: selectedDeliveryAddress._id, tip: tipAmount, deliveryType: effectiveDeliveryType }),
       paymentMethod,
       customerNotes: customerNotes.trim(),
-      tip: tipAmount,
-      deliveryType: effectiveDeliveryType,
       ...(scheduledFor ? { scheduledFor } : {}),
       ...(appliedPromo ? { promoCode: appliedPromo.code } : {}),
     }, {
@@ -143,7 +193,8 @@ export default function CheckoutPage() {
           fetchCart();
         }
         if (code === "RESTAURANT_CLOSED") fetchCart();
-        if (code === "OUT_OF_DELIVERY_RANGE") {
+        if (code === "PICKUP_UNAVAILABLE") fetchCart();
+        if (code === "OUT_OF_DELIVERY_RANGE" && !isPickup) {
           setOutOfRange({
             addressId: selectedDeliveryAddress._id,
             message: error?.response?.data?.message || t("addressForm.outOfRangeHint"),
@@ -205,10 +256,23 @@ export default function CheckoutPage() {
         <ContentShell
           main={
             <Stack gap="2xl">
-              <AddressStep step={1} outOfRange={outOfRange} />
+              {pickup.enabled && (
+                <FulfillmentToggle
+                  value={fulfillment}
+                  onChange={handleFulfillmentChange}
+                  discountPercent={pickup.discountPercent}
+                />
+              )}
+
+              {isPickup ? (
+                <PickupLocationStep step={1} restaurant={restaurant} />
+              ) : (
+                <AddressStep step={1} outOfRange={outOfRange} />
+              )}
 
               <DeliveryTimeStep
                 step={2}
+                fulfillment={fulfillment}
                 slots={slots}
                 now={slotsNow}
                 isClosedNow={isClosedNow}
@@ -219,6 +283,7 @@ export default function CheckoutPage() {
                 error={scheduleError}
               />
 
+              {!isPickup && (
               <CheckoutSection
                 step={3}
                 title={t("checkout.speed.title")}
@@ -252,12 +317,13 @@ export default function CheckoutPage() {
                   ))}
                 </fieldset>
               </CheckoutSection>
+              )}
 
               <CheckoutSection
-                step={4}
+                step={isPickup ? 3 : 4}
                 title={t("checkout.payment.title")}
                 isComplete={Boolean(paymentMethod)}
-                description={t("checkout.payment.description")}
+                description={isPickup ? t("pickup.payAtCounter") : t("checkout.payment.description")}
               >
                 <fieldset className="space-y-2">
                   <legend className="sr-only">{t("checkout.payment.legend")}</legend>
@@ -275,6 +341,7 @@ export default function CheckoutPage() {
                 </fieldset>
               </CheckoutSection>
 
+              {!isPickup && (
               <CheckoutSection
                 step={5}
                 title={t("checkout.tip.title")}
@@ -325,11 +392,12 @@ export default function CheckoutPage() {
                   </div>
                 </div>
               </CheckoutSection>
+              )}
 
               <CheckoutSection
-                step={6}
-                title={t("checkout.notes.title")}
-                description={t("checkout.notes.description")}
+                step={isPickup ? 4 : 6}
+                title={isPickup ? t("pickup.notesTitle") : t("checkout.notes.title")}
+                description={isPickup ? t("pickup.notesDescription") : t("checkout.notes.description")}
                 isComplete
               >
                 <div className="space-y-2">
@@ -367,6 +435,7 @@ export default function CheckoutPage() {
                 promoSlot={
                   <PromoCodeField
                     restaurantId={restaurant?._id}
+                    fulfillment={fulfillment}
                     currency={fees.currency}
                     applied={appliedPromo ? { ...appliedPromo, discount } : null}
                     onApply={setAppliedPromo}

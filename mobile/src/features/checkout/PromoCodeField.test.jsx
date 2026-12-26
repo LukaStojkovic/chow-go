@@ -44,7 +44,7 @@ describe("PromoCodeField", () => {
     await fireEvent.press(applyButton());
 
     await waitFor(() => expect(onApply).toHaveBeenCalledWith({ code: "SAVE-10", discount: 1.24, promo }));
-    expect(validatePromoCode.mock.calls[0][0]).toEqual({ code: "SAVE-10", restaurantId: "r1" });
+    expect(validatePromoCode.mock.calls[0][0]).toEqual({ code: "SAVE-10", restaurantId: "r1", fulfillment: "delivery" });
     expect(input().props.value).toBe("");
   });
 

@@ -6,6 +6,7 @@ import { emitRestaurantStatus } from "./orderSocket.service.js";
 import { addDays } from "@chowgo/shared/dateKeys";
 import { activeClosure, isOpenAt } from "@chowgo/shared/scheduling";
 import { STATUS_LIMITS, busyState, pauseState } from "@chowgo/shared/restaurantStatus";
+import { normalizePickupSettings, pickupSettings } from "@chowgo/shared/pickup";
 
 const FIELDS = "name isActive isOpenNow schedule timezone closures pause busy estimatedDeliveryTime";
 const MINUTE = 60 * 1000;
@@ -88,4 +89,24 @@ export async function applyStatusAction(userId, input = {}) {
   const view = statusView(updated, now);
   emitRestaurantStatus(updated._id, view);
   return view;
+}
+
+export async function getPickupSettings(userId) {
+  const restaurant = await Restaurant.findOne({ ownerId: userId }).select("pickup").lean();
+  if (!restaurant) throw new AppError("errors:restaurant.notFound", 404);
+  return pickupSettings(restaurant);
+}
+
+/** Turns pickup on or off and sets the restaurant-funded pickup discount (0–30%). */
+export async function setPickupSettings(userId, input) {
+  const result = normalizePickupSettings(input);
+  if (result.error) {
+    const { code, ...params } = result.error;
+    throw new AppError("errors:pickup.settingsInvalid", 400, code, params, { field: params.field });
+  }
+  const updated = await Restaurant.findOneAndUpdate({ ownerId: userId }, { $set: { pickup: result.settings } }, { new: true })
+    .select("pickup")
+    .lean();
+  if (!updated) throw new AppError("errors:restaurant.notFound", 404);
+  return pickupSettings(updated);
 }

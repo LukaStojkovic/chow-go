@@ -17,6 +17,8 @@ import { estimateArrival, toOrderView } from "@chowgo/shared/adapters/order";
 import { useGetOrderById } from "@/hooks/Orders/useGetOrderById";
 import { formatScheduledFor } from "@chowgo/shared/deliveryTime";
 import { ScheduledDelivery } from "@/features/orders/ScheduledDelivery";
+import { PickupCode, PickupDetails } from "@/features/orders/PickupDetails";
+import { withPickupView } from "@/features/orders/pickup";
 
 import { PageContainer, Stack } from "@/components/layout/primitives";
 import { Button } from "@/components/ui/button";
@@ -59,7 +61,7 @@ export default function OrderConfirmationPage() {
     );
   }
 
-  const order = toOrderView(raw);
+  const order = withPickupView(toOrderView(raw), raw);
   if (!order) return <Navigate to="/orders" replace />;
   const eta = estimateArrival(order);
 
@@ -85,6 +87,8 @@ export default function OrderConfirmationPage() {
                 })}
           </p>
         </div>
+
+        {order.isPickup && !order.isTerminal && <PickupCode code={order.pickupCode} />}
 
         {order.isScheduled && (
           <Card padded>
@@ -113,10 +117,14 @@ export default function OrderConfirmationPage() {
               </div>
             ) : (
               <div>
-                <dt className="text-caption text-muted-foreground">{t("eta.label")}</dt>
+                <dt className="text-caption text-muted-foreground">
+                  {order.isPickup ? t("pickup.readyLabel") : t("eta.label")}
+                </dt>
                 <dd className="text-body mt-0.5">
                   {eta
-                    ? t("eta.around", { time: formatTime(eta.at) })
+                    ? order.isPickup
+                      ? t("pickup.readyAround", { time: formatTime(eta.at) })
+                      : t("eta.around", { time: formatTime(eta.at) })
                     : formatDeliveryEstimate(order.restaurant?.deliveryEstimate)}
                 </dd>
               </div>
@@ -125,11 +133,19 @@ export default function OrderConfirmationPage() {
               <dt className="text-caption text-muted-foreground">
                 {t("confirmed.payingBy")}
               </dt>
-              <dd className="text-body mt-0.5">{order.paymentMethodLabel}</dd>
+              <dd className="text-body mt-0.5">
+                {order.isPickup ? t("pickup.payAtCounter") : order.paymentMethodLabel}
+              </dd>
             </div>
           </dl>
 
-          {order.deliveryAddress && (
+          {order.isPickup && (
+            <div className="border-border border-t pt-3">
+              <PickupDetails order={order} rawRestaurant={raw?.restaurant} showCode={false} />
+            </div>
+          )}
+
+          {!order.isPickup && order.deliveryAddress && (
             <div className="border-border border-t pt-3">
               <p className="text-caption text-muted-foreground">
                 {t("profile:delivery.deliverTo")}

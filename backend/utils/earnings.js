@@ -15,11 +15,14 @@ import { toMoney } from "./money.js";
 const fundedDiscount = (order, by) =>
   order?.promo?.fundedBy === by ? Number(order?.discount) || 0 : 0;
 
+// A pickup discount is the restaurant's own offer, so it comes out of its share like its promo codes.
+const pickupDiscount = (order) => Number(order?.pickupDiscount) || 0;
+
 export const courierEarningsOf = (order) =>
   toMoney((order?.deliveryFee ?? 0) + (order?.priorityFee ?? 0) + (order?.tip ?? 0));
 
 export const restaurantEarningsOf = (order) =>
-  toMoney((order?.subtotal ?? 0) - fundedDiscount(order, "restaurant"));
+  toMoney((order?.subtotal ?? 0) - fundedDiscount(order, "restaurant") - pickupDiscount(order));
 
 export const platformEarningsOf = (order) =>
   toMoney((order?.serviceFee ?? 0) - fundedDiscount(order, "platform"));
@@ -33,7 +36,10 @@ export const COURIER_EARNINGS_EXPR = {
 };
 
 export const RESTAURANT_DISCOUNT_EXPR = {
-  $cond: [{ $eq: ["$promo.fundedBy", "restaurant"] }, { $ifNull: ["$discount", 0] }, 0],
+  $add: [
+    { $cond: [{ $eq: ["$promo.fundedBy", "restaurant"] }, { $ifNull: ["$discount", 0] }, 0] },
+    { $ifNull: ["$pickupDiscount", 0] },
+  ],
 };
 
 export const RESTAURANT_EARNINGS_EXPR = {

@@ -683,4 +683,23 @@ export default {
     failed: "Ažuriranje stanja nije uspelo",
     markSoldOut: "Označi kao rasprodato",
   },
+  pickup: {
+    badge: "Preuzimanje",
+    code: "Kod {{code}}",
+    markCollected: "Označi kao preuzeto",
+    collected: "Porudžbina je označena kao preuzeta.",
+    collectFailed: "Porudžbina nije označena kao preuzeta.",
+    waiting: "Čeka na kasi",
+    notCollected: "Porudžbina nije preuzeta na vreme",
+    settings: {
+      title: "Lično preuzimanje",
+      description: "Dozvolite kupcima da porudžbinu preuzmu na kasi. Plaćaju na licu mesta, gotovinom ili karticom.",
+      enable: "Omogući preuzimanje",
+      discount: "Popust za preuzimanje (%)",
+      discountHint: "Od 0 do {{max}}%. Popust finansirate vi, pa se oduzima od vaše zarade.",
+      save: "Sačuvaj podešavanja preuzimanja",
+      saved: "Podešavanja preuzimanja su sačuvana.",
+      loadFailed: "Podešavanja preuzimanja nisu učitana.",
+    },
+  },
 };

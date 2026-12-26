@@ -144,7 +144,7 @@ export async function listAvailableOrders({ courierUserId, page, limit }) {
           distanceField: "deliveryDistance",
           maxDistance: DEFAULT_RADIUS_METERS,
           spherical: true,
-          query: { status: "ready", courier: null },
+          query: { status: "ready", courier: null, fulfillment: { $ne: "pickup" } },
           key: "deliveryAddressSnapshot.location",
         },
       },
@@ -204,7 +204,7 @@ export async function listAvailableOrders({ courierUserId, page, limit }) {
     };
   }
 
-  const query = { status: "ready", courier: null };
+  const query = { status: "ready", courier: null, fulfillment: { $ne: "pickup" } };
 
   const [found, totalItems] = await Promise.all([
     Order.find(query)
@@ -350,6 +350,7 @@ export async function acceptOrderOperation({ orderId, courierUserId }) {
         _id: orderId,
         status: "ready",
         courier: null,
+        fulfillment: { $ne: "pickup" },
         cancelledAt: null,
         rejectedAt: null,
       },

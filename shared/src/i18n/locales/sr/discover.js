@@ -112,5 +112,6 @@ export default {
     clear_one: "Poništi {{count}} filter",
     clear_few: "Poništi {{count}} filtera",
     clear_other: "Poništi {{count}} filtera",
+    pickup: "Preuzimanje",
   },
 };

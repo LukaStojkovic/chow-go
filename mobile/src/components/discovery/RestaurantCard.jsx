@@ -138,6 +138,13 @@ export function RestaurantCard({ restaurant, onPress, isFavourite, onToggleFavou
           <Text variant="body-sm" tone="muted" numberOfLines={1} className="shrink">
             {delivery}
           </Text>
+          {restaurant.pickup?.enabled ? (
+            <Text variant="label-sm" tone="info" numberOfLines={1} className="shrink-0">
+              {restaurant.pickup.discountPercent > 0
+                ? t("restaurant:pickup.badgeDiscount", { percent: restaurant.pickup.discountPercent })
+                : t("restaurant:pickup.badge")}
+            </Text>
+          ) : null}
           {busy ? (
             <Text
               variant="label-sm"

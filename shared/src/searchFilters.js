@@ -19,6 +19,7 @@
 /** The state a fresh search starts from. */
 export const DEFAULT_SEARCH_FILTERS = {
   openNow: false,
+  pickup: false,
   maxDeliveryTime: "any",
   sort: "relevance",
 };
@@ -33,6 +34,7 @@ export const DEFAULT_SEARCH_FILTERS = {
 export function countActiveFilters(filters) {
   let count = 0;
   if (filters.openNow) count += 1;
+  if (filters.pickup) count += 1;
   if (filters.maxDeliveryTime !== "any") count += 1;
   return count;
 }
@@ -60,6 +62,7 @@ export function applyRestaurantFilters(restaurants, filters) {
   let result = restaurants;
 
   if (filters.openNow) result = result.filter((r) => r.availability === "open");
+  if (filters.pickup) result = result.filter((r) => r.pickup?.enabled);
 
   if (filters.maxDeliveryTime !== "any") {
     const limit = Number(filters.maxDeliveryTime);
@@ -99,6 +102,7 @@ export const SEARCH_SORTS = ["relevance", "rating", "delivery_time", "distance"]
 export function toSearchParams(filters = DEFAULT_SEARCH_FILTERS) {
   const params = {};
   if (filters.openNow) params.openNow = "true";
+  if (filters.pickup) params.pickup = "true";
   if (filters.maxDeliveryTime && filters.maxDeliveryTime !== "any") params.maxDeliveryTime = String(filters.maxDeliveryTime);
   if (filters.sort && filters.sort !== "relevance") params.sort = filters.sort;
   return params;
@@ -109,6 +113,7 @@ export function parseSearchFilters(query = {}) {
   const minutes = Number(query.maxDeliveryTime);
   return {
     openNow: query.openNow === true || query.openNow === "true",
+    pickup: query.pickup === true || query.pickup === "true",
     maxDeliveryTime: Number.isInteger(minutes) && minutes > 0 && minutes <= 180 ? String(minutes) : "any",
     sort: SEARCH_SORTS.includes(query.sort) ? query.sort : "relevance",
   };

@@ -3,7 +3,8 @@ import Courier from "../models/Courier.js";
 import { env } from "../config/env.js";
 import { logger } from "../utils/logger.js";
 import { AppError } from "../utils/AppError.js";
-import { rejectOrderOperation } from "./restaurantOrder.service.js";
+import { cancelOrderOperation, rejectOrderOperation } from "./restaurantOrder.service.js";
+import { PICKUP_LIMITS } from "@chowgo/shared/pickup";
 import * as notificationService from "./orderNotification.service.js";
 import * as socketService from "./orderSocket.service.js";
 import { releaseOrphanedRedemptions, releasePromoForOrder } from "./promoCode.service.js";
@@ -20,6 +21,7 @@ const minutesAgo = (now, minutes) => new Date(now.getTime() - minutes * 60 * 100
 
 export const AUTO_REJECT_REASON = "The restaurant did not respond in time";
 export const AUTO_RELEASE_REASON = "Released automatically: not picked up in time";
+export const PICKUP_NOT_COLLECTED_REASON = "Not collected at the counter in time";
 
 // A scheduled order becomes a new pending order once the kitchen has to
 // start on it. From here it is an ordinary order: the seller is alerted, and
@@ -101,6 +103,33 @@ export async function releaseStaleAssignments(now = new Date()) {
   return released;
 }
 
+// A pickup order left at the counter would otherwise stay "ready" forever and
+// clutter the seller's board. It ends as cancelled by the restaurant, which
+// also gives a promo use back.
+export async function closeUncollectedPickups(now = new Date()) {
+  const stale = await Order.find({
+    status: "ready",
+    fulfillment: "pickup",
+    readyAt: { $lt: minutesAgo(now, PICKUP_LIMITS.noShowMinutes) },
+  })
+    .select("_id restaurant")
+    .limit(BATCH)
+    .lean();
+
+  let closed = 0;
+  for (const order of stale) {
+    try {
+      await cancelOrderOperation(order._id, order.restaurant, PICKUP_NOT_COLLECTED_REASON);
+      closed++;
+    } catch (error) {
+      if (error?.code !== "ORDER_STATUS_CONFLICT") {
+        logger.error({ err: error, orderId: String(order._id) }, "Closing an uncollected pickup failed");
+      }
+    }
+  }
+  return closed;
+}
+
 // No admin surface exists to act on these, so the most useful thing is a log
 // line an alert can key on.
 export async function reportStuckDeliveries(now = new Date()) {
@@ -122,17 +151,18 @@ export async function reportStuckDeliveries(now = new Date()) {
 }
 
 export async function recoverStuckOrders(now = new Date()) {
-  const [scheduled, rejected, released, stuck, promos] = [
+  const [scheduled, rejected, released, uncollected, stuck, promos] = [
     await releaseDueScheduledOrders(now),
     await rejectStalePendingOrders(now),
     await releaseStaleAssignments(now),
+    await closeUncollectedPickups(now),
     await reportStuckDeliveries(now),
     await releaseOrphanedRedemptions(now),
   ];
-  if (scheduled || rejected || released || promos) {
-    logger.info({ scheduled, rejected, released, stuck, promos }, "Recovered stuck orders");
+  if (scheduled || rejected || released || uncollected || promos) {
+    logger.info({ scheduled, rejected, released, uncollected, stuck, promos }, "Recovered stuck orders");
   }
-  return { scheduled, rejected, released, stuck, promos };
+  return { scheduled, rejected, released, uncollected, stuck, promos };
 }
 
 /**

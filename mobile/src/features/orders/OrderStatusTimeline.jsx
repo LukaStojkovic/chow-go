@@ -1,6 +1,6 @@
 import { View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { Bike, Check, ChefHat, Home, PackageCheck, Receipt } from "lucide-react-native";
+import { Bike, Check, CheckCheck, ChefHat, Home, PackageCheck, Receipt, ShoppingBag } from "lucide-react-native";
 import { cn } from "@/lib/cn";
 import { Text } from "@/components/ui/Text";
 import { useTokens } from "@/theme/useTokens";
@@ -25,6 +25,8 @@ const ICONS = {
   assigned: PackageCheck,
   on_the_way: Bike,
   delivered: Home,
+  ready: ShoppingBag,
+  collected: CheckCheck,
 };
 
 export function OrderStatusTimeline({ steps }) {

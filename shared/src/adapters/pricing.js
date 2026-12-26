@@ -12,6 +12,7 @@
 
 import { DEFAULT_CURRENCY, normalizeCurrency } from "../currency.js";
 import { sumMoney, toMoney } from "../money.js";
+import { pickupDiscountFor } from "../pickup.js";
 
 /** @typedef {import("./types").PriceBreakdownView} PriceBreakdownView */
 
@@ -79,6 +80,8 @@ export { toMoney };
  * @param {number} [input.tip]
  * @param {number} [input.discount]
  * @param {string} [input.currency] The restaurant's; picks the fee table.
+ * @param {"delivery" | "pickup"} [input.fulfillment] Pickup has no delivery or priority fee and no tip.
+ * @param {number} [input.pickupDiscountPercent] The restaurant's pickup discount.
  * @returns {PriceBreakdownView}
  */
 export function buildPriceBreakdown({
@@ -87,20 +90,24 @@ export function buildPriceBreakdown({
   tip = 0,
   discount = 0,
   currency,
+  fulfillment = "delivery",
+  pickupDiscountPercent = 0,
 }) {
+  const isPickup = fulfillment === "pickup";
   const pricing = pricingFor(currency);
   const safeSubtotal = Number.isFinite(subtotal) ? Math.max(0, subtotal) : 0;
-  const safeTip = Number.isFinite(tip) ? Math.max(0, tip) : 0;
+  const safeTip = !isPickup && Number.isFinite(tip) ? Math.max(0, tip) : 0;
   const safeDiscount = Number.isFinite(discount) ? Math.max(0, discount) : 0;
 
-  const deliveryFee = pricing.deliveryFee;
+  const deliveryFee = isPickup ? 0 : pricing.deliveryFee;
   const serviceFee = pricing.serviceFee;
-  const priorityFee = deliveryType === "priority" ? pricing.priorityFee : 0;
+  const priorityFee = !isPickup && deliveryType === "priority" ? pricing.priorityFee : 0;
   const tax = toMoney(safeSubtotal * pricing.taxRate);
+  const pickupDiscount = isPickup ? pickupDiscountFor(safeSubtotal, pickupDiscountPercent) : 0;
 
   const total = Math.max(
     0,
-    sumMoney(safeSubtotal, deliveryFee, serviceFee, priorityFee, tax, safeTip, -safeDiscount),
+    sumMoney(safeSubtotal, deliveryFee, serviceFee, priorityFee, tax, safeTip, -safeDiscount, -pickupDiscount),
   );
 
   return {
@@ -111,6 +118,8 @@ export function buildPriceBreakdown({
     priorityFee,
     tip: toMoney(safeTip),
     discount: toMoney(safeDiscount),
+    pickupDiscount,
+    fulfillment: isPickup ? "pickup" : "delivery",
     tax,
     total,
   };
@@ -151,6 +160,8 @@ export function breakdownFromOrder(order) {
       priorityFee: toMoney(Number(order.priorityFee) || 0),
       tip: toMoney(tip),
       discount: toMoney(discount),
+      pickupDiscount: toMoney(Number(order.pickupDiscount) || 0),
+      fulfillment: order.fulfillment === "pickup" ? "pickup" : "delivery",
       promoCode: order.promo?.code ?? null,
       tax: toMoney(tax),
       total: toMoney(total),

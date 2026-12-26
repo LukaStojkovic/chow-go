@@ -240,4 +240,10 @@ export default {
     busyHint: "Busy right now, delivery takes a little longer",
     shareMessage: "{{name}} on Chow & Go: {{link}}",
   },
+  pickup: {
+    badge: "Pickup",
+    badgeDiscount: "Pickup −{{percent}}%",
+    a11y: "Offers pickup at the counter",
+    a11yDiscount: "Offers pickup at the counter with {{percent}}% off",
+  },
 };

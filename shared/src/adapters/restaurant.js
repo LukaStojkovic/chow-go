@@ -14,6 +14,7 @@ import { normalizeCurrency } from "../currency.js";
 import { WEEK_DAYS, dayLabel, getTodayKey, normalizeSchedule } from "../schedule.js";
 import { activeClosure, firstDeliverySlot, schedulingInputs } from "../scheduling.js";
 import { addMinutesToEstimate, busyExtraMinutes, pauseState } from "../restaurantStatus.js";
+import { pickupSettings } from "../pickup.js";
 import { addDays } from "../dateKeys.js";
 import { currentLocale, intlLocale } from "../i18n/index.js";
 
@@ -104,6 +105,7 @@ export function toRestaurantView(raw) {
     availability,
     closure: closureView(raw),
     pause: pauseView(raw),
+    pickup: pickupSettings(raw),
     orderAhead: availability === "closed" ? orderAheadView(raw) : null,
     isOpen,
     phone: raw.phone || null,

@@ -3,6 +3,7 @@ import {
   cancelRestaurantOrder,
   confirmOrder,
   getRestaurantOrders,
+  markOrderCollected,
   rejectOrder,
   updateOrderStatus,
 } from "@/services/apiRestaurantOrder";
@@ -37,3 +38,14 @@ export const useUpdateOrderStatus = () =>
 
 export const useCancelRestaurantOrder = () =>
   useInvalidatingMutation(({ orderId, reason }) => cancelRestaurantOrder(orderId, reason));
+
+export function useMarkCollected() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ orderId }) => markOrderCollected(orderId),
+    onSuccess: (_data, { orderId }) => {
+      queryClient.invalidateQueries({ queryKey: KEY });
+      queryClient.invalidateQueries({ queryKey: ["restaurantOrder", orderId] });
+    },
+  });
+}

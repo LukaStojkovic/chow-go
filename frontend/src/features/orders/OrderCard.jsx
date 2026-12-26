@@ -9,7 +9,7 @@
 import { motion } from "framer-motion";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { ChevronRight, RotateCcw } from "lucide-react";
+import { ChevronRight, RotateCcw, ShoppingBag } from "lucide-react";
 
 import { listItem } from "@/lib/motion";
 import { estimateArrival } from "@chowgo/shared/adapters/order";
@@ -17,6 +17,7 @@ import { formatOrderDate, formatPrice, formatTime } from "@chowgo/shared/format"
 import { formatScheduledFor } from "@chowgo/shared/deliveryTime";
 import { Avatar } from "@/components/common/SmartImage";
 import { OrderStatusBadge } from "@/components/common/StatusBadges";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -66,7 +67,13 @@ export function OrderCard({ order, onReorder, isReordering = false }) {
             </p>
 
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <OrderStatusBadge status={order.status} />
+              <OrderStatusBadge status={order.status} isPickup={order.isPickup} />
+              {order.isPickup && (
+                <Badge variant="outline">
+                  <ShoppingBag aria-hidden="true" />
+                  {t("order:pickup.label")}
+                </Badge>
+              )}
               {order.isScheduled && order.scheduledFor && (
                 <span className="text-label text-muted-foreground tabular">
                   {formatScheduledFor(order.scheduledFor)}
@@ -74,7 +81,9 @@ export function OrderCard({ order, onReorder, isReordering = false }) {
               )}
               {eta && !eta.isLate && (
                 <span className="text-label text-muted-foreground tabular">
-                  {t("order:eta.around", { time: formatTime(eta.at) })}
+                  {order.isPickup
+                    ? t("order:pickup.readyAround", { time: formatTime(eta.at) })
+                    : t("order:eta.around", { time: formatTime(eta.at) })}
                 </span>
               )}
             </div>

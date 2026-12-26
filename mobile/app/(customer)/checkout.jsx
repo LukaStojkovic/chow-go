@@ -7,8 +7,12 @@ import { MAX_ORDER_NOTES, deliveryTypes, paymentMethods } from "@chowgo/shared/c
 import { buildPriceBreakdown, pricingFor } from "@chowgo/shared/adapters/pricing";
 import { formatPrice } from "@chowgo/shared/format";
 import { computePromoDiscount } from "@chowgo/shared/promoCode";
+import { pickupSettings } from "@chowgo/shared/pickup";
 import { errorMessage } from "@/api/client";
 import { DeliveryTimePicker } from "@/features/checkout/DeliveryTimePicker";
+import { FulfillmentSwitch } from "@/features/checkout/FulfillmentSwitch";
+import { PickupLocation } from "@/features/pickup/PickupLocation";
+import { pickupLocationOf } from "@/features/pickup/pickupOrder";
 import { PromoCodeField } from "@/features/checkout/PromoCodeField";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { Badge } from "@/components/ui/Badge";
@@ -64,12 +68,18 @@ export default function Checkout() {
   const [slot, setSlot] = useState(null);
   const [day, setDay] = useState(null);
   const [slotsStamp, setSlotsStamp] = useState(0);
+  const [fulfillment, setFulfillment] = useState("delivery");
   const now = useNow(60000);
 
+  const pickup = pickupSettings(restaurant);
+  const isPickup = pickup.enabled && fulfillment === "pickup";
   const closedNow = restaurant?.isOpenNow === false;
   const scheduling = later || closedNow;
-  const slots = useMemo(() => slotsFor(restaurant, Date.now()), [restaurant, now, slotsStamp]); // eslint-disable-line react-hooks/exhaustive-deps
-  const speed = scheduling ? "standard" : deliveryType;
+  const slots = useMemo(
+    () => slotsFor(restaurant, Date.now(), isPickup ? "pickup" : "delivery"),
+    [restaurant, now, slotsStamp, isPickup], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const speed = scheduling || isPickup ? "standard" : deliveryType;
 
   useEffect(() => {
     if (slot && !slots.some((entry) => entry.toISOString() === slot)) setSlot(null);
@@ -93,12 +103,30 @@ export default function Checkout() {
   const fees = pricingFor(restaurant?.currency);
   const { currency } = fees;
   const discount = appliedPromo
-    ? computePromoDiscount({ promo: appliedPromo.promo, subtotal: totalPrice, deliveryFee: fees.deliveryFee })
+    ? computePromoDiscount({
+        promo: appliedPromo.promo,
+        subtotal: totalPrice,
+        deliveryFee: isPickup ? 0 : fees.deliveryFee,
+      })
     : 0;
-  const breakdown = buildPriceBreakdown({ subtotal: totalPrice, deliveryType: speed, tip, discount, currency });
+  const breakdown = buildPriceBreakdown({
+    subtotal: totalPrice,
+    deliveryType: speed,
+    tip,
+    discount,
+    currency,
+    fulfillment: isPickup ? "pickup" : "delivery",
+    pickupDiscountPercent: pickup.discountPercent,
+  });
+
+  function chooseFulfillment(next) {
+    setFulfillment(next);
+    setSlot(null);
+    if (next === "pickup" && appliedPromo?.promo?.type === "free_delivery") setAppliedPromo(null);
+  }
 
   async function placeOrder() {
-    if (!addressId) {
+    if (!isPickup && !addressId) {
       toast.warning(t("basket:chooseAddress"));
       return;
     }
@@ -120,10 +148,8 @@ export default function Checkout() {
     try {
       const order = await createOrder.mutateAsync({
         restaurantId,
-        deliveryAddressId: addressId,
+        ...(isPickup ? { fulfillment: "pickup" } : { deliveryAddressId: addressId, deliveryType: speed, tip }),
         paymentMethod,
-        deliveryType: speed,
-        tip,
         customerNotes: notes.trim() || undefined,
         ...(appliedPromo ? { promoCode: appliedPromo.code } : {}),
         ...(scheduling ? { scheduledFor: slot } : {}),
@@ -136,6 +162,10 @@ export default function Checkout() {
     } catch (error) {
       const code = error?.response?.data?.code;
       if (code === "PRICE_CHANGED" || code === "ITEM_UNAVAILABLE" || code === "RESTAURANT_CLOSED") fetchCart();
+      if (code === "PICKUP_UNAVAILABLE") {
+        chooseFulfillment("delivery");
+        fetchCart();
+      }
       if (typeof code === "string" && code.startsWith("SCHEDULE_")) {
         setSlot(null);
         setSlotsStamp(Date.now());
@@ -162,12 +192,15 @@ export default function Checkout() {
 
   const ROWS = [
     [t("basket:summary.subtotal"), breakdown.subtotal],
-    [t("basket:summary.deliveryFee"), breakdown.deliveryFee],
+    ...(isPickup ? [] : [[t("basket:summary.deliveryFee"), breakdown.deliveryFee]]),
     [t("basket:summary.serviceFee"), breakdown.serviceFee],
     ...(breakdown.priorityFee
       ? [[t("basket:summary.priorityFee"), breakdown.priorityFee]]
       : []),
-    ...(tip ? [[t("basket:summary.tip"), tip]] : []),
+    ...(breakdown.tip ? [[t("basket:summary.tip"), breakdown.tip]] : []),
+    ...(breakdown.pickupDiscount
+      ? [[`${t("basket:pickup.discount")} (${pickup.discountPercent}%)`, -breakdown.pickupDiscount]]
+      : []),
     ...(breakdown.discount
       ? [[`${t("basket:summary.discount")} (${appliedPromo.code})`, -breakdown.discount]]
       : []),
@@ -178,36 +211,50 @@ export default function Checkout() {
       <ScreenHeader title={t("basket:checkout.title")} subtitle={restaurant?.name} />
 
       <KeyboardScroll docked contentContainerClassName="gap-3 px-5 pb-6">
-        <Section
-          title={t("profile:delivery.deliverTo")}
-          action={
-            <Button variant="mint" size="sm" onPress={() => router.push("/(customer)/address")}>
-              {t("common:actions.change")}
-            </Button>
-          }
-        >
-          {addresses.isLoading ? (
-            <Text variant="body-sm" tone="muted">
-              {t("profile:address.loading")}
-            </Text>
-          ) : addresses.data?.length ? (
-            <View className="gap-2">
-              {addresses.data.map((entry) => (
-                <OptionRow
-                  key={entry._id}
-                  label={entry.label ?? t("common:fallback.address")}
-                  description={entry.fullAddress}
-                  selected={addressId === entry._id}
-                  onPress={() => setAddressId(entry._id)}
-                />
-              ))}
-            </View>
-          ) : (
-            <Button variant="mint" size="lg" onPress={() => router.push("/(customer)/address/new")}>
-              {t("basket:checkout.address.add")}
-            </Button>
-          )}
-        </Section>
+        {pickup.enabled ? (
+          <FulfillmentSwitch
+            value={isPickup ? "pickup" : "delivery"}
+            onChange={chooseFulfillment}
+            discountPercent={pickup.discountPercent}
+          />
+        ) : null}
+
+        {isPickup ? (
+          <Section title={t("basket:pickup.collectFrom")}>
+            <PickupLocation location={pickupLocationOf(restaurant)} />
+          </Section>
+        ) : (
+          <Section
+            title={t("profile:delivery.deliverTo")}
+            action={
+              <Button variant="mint" size="sm" onPress={() => router.push("/(customer)/address")}>
+                {t("common:actions.change")}
+              </Button>
+            }
+          >
+            {addresses.isLoading ? (
+              <Text variant="body-sm" tone="muted">
+                {t("profile:address.loading")}
+              </Text>
+            ) : addresses.data?.length ? (
+              <View className="gap-2">
+                {addresses.data.map((entry) => (
+                  <OptionRow
+                    key={entry._id}
+                    label={entry.label ?? t("common:fallback.address")}
+                    description={entry.fullAddress}
+                    selected={addressId === entry._id}
+                    onPress={() => setAddressId(entry._id)}
+                  />
+                ))}
+              </View>
+            ) : (
+              <Button variant="mint" size="lg" onPress={() => router.push("/(customer)/address/new")}>
+                {t("basket:checkout.address.add")}
+              </Button>
+            )}
+          </Section>
+        )}
 
         <DeliveryTimePicker
           closedNow={closedNow}
@@ -219,8 +266,10 @@ export default function Checkout() {
           day={day}
           onDay={setDay}
           now={now}
+          pickup={isPickup}
         />
 
+        {isPickup ? null : (
         <Section
           title={t("basket:checkout.speed.title")}
           subtitle={scheduling ? t("basket:schedule.priorityOff") : undefined}
@@ -245,14 +294,18 @@ export default function Checkout() {
             ))}
           </View>
         </Section>
+        )}
 
-        <Section title={t("basket:checkout.payment.title")}>
+        <Section
+          title={t("basket:checkout.payment.title")}
+          subtitle={isPickup ? t("basket:pickup.payAtCounter") : undefined}
+        >
           <View className="gap-2">
             {payments.map((option) => (
               <OptionRow
                 key={option.value}
                 label={option.label}
-                description={option.description}
+                description={isPickup ? undefined : option.description}
                 selected={paymentMethod === option.value}
                 onPress={() => setPaymentMethod(option.value)}
               />
@@ -260,6 +313,7 @@ export default function Checkout() {
           </View>
         </Section>
 
+        {isPickup ? null : (
         <Section
           title={t("basket:checkout.tip.title")}
           subtitle={t("basket:checkout.tip.shortDescription")}
@@ -276,6 +330,7 @@ export default function Checkout() {
             ))}
           </View>
         </Section>
+        )}
 
         <Section title={t("order:detail.restaurantNotes")}>
           <Input
@@ -290,6 +345,7 @@ export default function Checkout() {
         <Section title={t("promo:checkout.title")}>
           <PromoCodeField
             restaurantId={restaurant?._id}
+            fulfillment={isPickup ? "pickup" : "delivery"}
             currency={currency}
             applied={appliedPromo ? { ...appliedPromo, discount } : null}
             onApply={setAppliedPromo}

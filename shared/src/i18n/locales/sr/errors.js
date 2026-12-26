@@ -93,6 +93,8 @@ export default {
   },
 
   order: {
+    fulfillmentInvalid: "Izaberite dostavu ili preuzimanje",
+    pickupUnavailable: "Ovaj restoran ne nudi preuzimanje",
     missingFields: "Nedostaju neka obavezna polja",
     cartEmpty: "Vaša korpa je prazna",
     addressNotFound: "Ta adresa za dostavu nije pronađena",
@@ -209,6 +211,10 @@ export default {
     reason: "Napomena može imati najviše {{max}} znakova",
   },
 
+  pickup: {
+    settingsInvalid: "Popust za preuzimanje mora biti ceo broj od 0 do {{max}}%",
+  },
+
   menuStock: {
     invalid: "Izaberite da li je na stanju ili rasprodato, i do kada",
   },
@@ -254,6 +260,7 @@ export default {
   },
 
   promoCode: {
+    notForPickup: "Kodovi za besplatnu dostavu ne važe za preuzimanje",
     notFound: "Taj kod nije ispravan",
     inactive: "Taj kod trenutno nije aktivan",
     notStarted: "Taj kod još nije aktivan",
@@ -315,6 +322,10 @@ export default {
   },
 
   byCode: {
+    FULFILLMENT_INVALID: "Izaberite dostavu ili preuzimanje",
+    PICKUP_UNAVAILABLE: "Ovaj restoran ne nudi preuzimanje",
+    PROMO_NOT_FOR_PICKUP: "Kodovi za besplatnu dostavu ne važe za preuzimanje",
+    PICKUP_SETTINGS_INVALID: "Popust za preuzimanje mora biti ceo broj od 0 do 30%",
     STOCK_INVALID: "Izaberite ispravnu opciju zaliha",
     ADDRESS_LIMIT: "Možete sačuvati najviše 5 adresa",
     STATUS_ACTION_INVALID: "Izaberite ispravnu opciju statusa",

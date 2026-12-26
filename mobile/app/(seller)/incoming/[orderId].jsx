@@ -5,11 +5,11 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Bell, Check } from "lucide-react-native";
+import { AlertTriangle, Bell, Check, ShoppingBag } from "lucide-react-native";
 import { toOrderView } from "@chowgo/shared/adapters/order";
 import { formatPrice } from "@chowgo/shared/format";
 import { errorMessage } from "@/api/client";
-import { StatusDot } from "@/components/ui/Badge";
+import { Badge, StatusDot } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, Inset } from "@/components/ui/Card";
 import { Chip } from "@/components/ui/Chip";
@@ -120,6 +120,17 @@ export default function IncomingOrder() {
         contentContainerClassName="-mt-6 gap-3 rounded-t-3xl bg-background px-5 pb-6 pt-6"
         showsVerticalScrollIndicator={false}
       >
+        {order?.isPickup ? (
+          <Card className="flex-row items-center gap-3">
+            <Badge tone="info" icon={ShoppingBag}>
+              {t("seller:pickup.badge")}
+            </Badge>
+            <Text variant="body-sm" tone="muted" className="flex-1" numberOfLines={2}>
+              {order.pickupCode ? t("seller:pickup.code", { code: order.pickupCode }) : t("order:pickup.payAtCounter")}
+            </Text>
+          </Card>
+        ) : null}
+
         {order?.isScheduled ? (
           <Card>
             <ScheduledFor order={order} prepMinutes={data?.estimatedPreparationTime} />

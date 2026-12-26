@@ -12,7 +12,7 @@ import { dayKey, dayLabel, groupSlotsByDay, formatScheduledFor } from "@chowgo/s
 import { useTokens } from "@/theme/useTokens";
 import { Section } from "./Section";
 
-function ModePill({ label, icon: Icon, selected, disabled, onPress }) {
+export function ModePill({ label, icon: Icon, selected, disabled, onPress }) {
   const { color } = useTokens();
   const tint = selected ? color["primary-foreground"] : color["muted-foreground"];
 
@@ -42,7 +42,7 @@ function ModePill({ label, icon: Icon, selected, disabled, onPress }) {
   );
 }
 
-export function DeliveryTimePicker({ closedNow, scheduling, onScheduling, slots, slot, onSlot, day, onDay, now }) {
+export function DeliveryTimePicker({ closedNow, scheduling, onScheduling, slots, slot, onSlot, day, onDay, now, pickup = false }) {
   const { t } = useTranslation(["basket", "common"]);
   const days = groupSlotsByDay(slots);
   const chosenKey = slot ? dayKey(slot) : day;
@@ -51,7 +51,7 @@ export function DeliveryTimePicker({ closedNow, scheduling, onScheduling, slots,
 
   return (
     <Section
-      title={t("basket:schedule.title")}
+      title={pickup ? t("basket:pickup.timeTitle") : t("basket:schedule.title")}
       subtitle={closedNow ? t("basket:schedule.closedNow") : undefined}
     >
       <View className="gap-3">
@@ -73,14 +73,16 @@ export function DeliveryTimePicker({ closedNow, scheduling, onScheduling, slots,
 
         {closedNow ? (
           <Text variant="body-sm" tone="muted">
-            {t("basket:schedule.required")}
+            {pickup ? t("basket:pickup.required") : t("basket:schedule.required")}
           </Text>
         ) : null}
 
         {scheduling && days.length === 0 ? (
           <Inset tone="warning" accessibilityLiveRegion="polite">
             <Text variant="body-sm" className="text-warning">
-              {t("basket:schedule.noSlots", { days: SCHEDULING.maxDaysAhead })}
+              {pickup
+                ? t("basket:pickup.noSlots", { days: SCHEDULING.maxDaysAhead })
+                : t("basket:schedule.noSlots", { days: SCHEDULING.maxDaysAhead })}
             </Text>
           </Inset>
         ) : null}
@@ -128,7 +130,11 @@ export function DeliveryTimePicker({ closedNow, scheduling, onScheduling, slots,
 
             {slot ? (
               <Inset tone="mint" accessibilityLiveRegion="polite">
-                <Text variant="label">{t("basket:schedule.summary", { when: formatScheduledFor(slot, now) })}</Text>
+                <Text variant="label">
+                  {pickup
+                    ? t("basket:pickup.summary", { when: formatScheduledFor(slot, now) })
+                    : t("basket:schedule.summary", { when: formatScheduledFor(slot, now) })}
+                </Text>
               </Inset>
             ) : null}
           </View>

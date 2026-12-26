@@ -9,6 +9,7 @@ import * as socketService from "./orderSocket.service.js";
 import { parsePagination } from "../utils/pagination.js";
 import { containsRegex } from "../utils/regex.js";
 import { releasePromoForOrder } from "./promoCode.service.js";
+import { rewardReferrerSafely } from "./referral.service.js";
 
 
 /**
@@ -23,9 +24,9 @@ import { releasePromoForOrder } from "./promoCode.service.js";
  * The extra read on failure is only to tell "not your order" apart from
  * "wrong status", which the caller needs for a sensible message.
  */
-async function transition({ orderId, restaurantId, fromStatuses, set, conflictMessage }) {
+async function transition({ orderId, restaurantId, fromStatuses, set, conflictMessage, extraFilter = {} }) {
   const order = await Order.findOneAndUpdate(
-    { _id: orderId, restaurant: restaurantId, status: { $in: fromStatuses } },
+    { _id: orderId, restaurant: restaurantId, status: { $in: fromStatuses }, ...extraFilter },
     { $set: set },
     { new: true },
   );
@@ -152,8 +153,12 @@ export async function confirmOrderOperation(
       ? Number(estimatedPreparationTime)
       : 30 + busyExtraMinutes(await Restaurant.findById(restaurantId).select("busy").lean());
   const pricing = await Order.findOne({ _id: orderId, restaurant: restaurantId })
-    .select("priorityFee")
+    .select("priorityFee fulfillment")
     .lean();
+  const readyBy =
+    pricing?.fulfillment === "pickup"
+      ? new Date(Date.now() + prepTime * 60 * 1000)
+      : estimatedDeliveryAt(prepTime, pricing?.priorityFee > 0);
 
   const order = await transition({
     orderId,
@@ -163,7 +168,7 @@ export async function confirmOrderOperation(
       status: "confirmed",
       confirmedAt: new Date(),
       estimatedPreparationTime: prepTime,
-      estimatedDeliveryTime: estimatedDeliveryAt(prepTime, pricing?.priorityFee > 0),
+      estimatedDeliveryTime: readyBy,
     },
     conflictMessage: "That order is no longer pending",
   });
@@ -214,7 +219,9 @@ export async function updateOrderStatusOperation(
   }
 
   // Computed before the write; the status guard is still the write itself.
-  const ride = newStatus === "ready" ? await rideMinutesForOrder(orderId) : null;
+  const kind = newStatus === "ready" ? await Order.findById(orderId).select("fulfillment").lean() : null;
+  const isPickup = kind?.fulfillment === "pickup";
+  const ride = newStatus === "ready" && !isPickup ? await rideMinutesForOrder(orderId) : null;
 
   const order = await transition({
     orderId,
@@ -223,7 +230,7 @@ export async function updateOrderStatusOperation(
     set: {
       status: newStatus,
       ...(newStatus === "preparing" ? { preparingAt: new Date() } : {}),
-      ...(newStatus === "ready" ? { readyAt: new Date(), estimatedDeliveryTime: etaWhenReady(ride) } : {}),
+      ...(newStatus === "ready" ? { readyAt: new Date(), estimatedDeliveryTime: isPickup ? new Date() : etaWhenReady(ride) } : {}),
     },
     conflictMessage: `That order cannot move to ${newStatus} from its current status`,
   });
@@ -232,11 +239,33 @@ export async function updateOrderStatusOperation(
 
   await socketService.emitOrderStatusChanged(order.customer, order, newStatus);
 
-  if (newStatus === "ready") {
+  if (newStatus === "ready" && !isPickup) {
     // Not awaited: it pushes to nearby couriers and catches its own errors, and
     // the seller's request used to wait on the whole fan-out.
     socketService.emitNewOrderAvailable(order);
   }
+
+  return order;
+}
+
+/**
+ * The customer collected a pickup order at the counter. It ends as "delivered", so earnings,
+ * payouts, ratings and referral rewards treat it like any finished order.
+ */
+export async function collectOrderOperation(orderId, restaurantId) {
+  const now = new Date();
+  const order = await transition({
+    orderId,
+    restaurantId,
+    fromStatuses: ["ready"],
+    extraFilter: { fulfillment: "pickup" },
+    set: { status: "delivered", deliveredAt: now, collectedAt: now },
+    conflictMessage: "That order is not waiting at the counter",
+  });
+
+  await notificationService.createOrderStatusNotification(order, "delivered");
+  await socketService.emitOrderStatusChanged(order.customer, order, "delivered");
+  rewardReferrerSafely(order);
 
   return order;
 }

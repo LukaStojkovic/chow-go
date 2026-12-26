@@ -61,13 +61,14 @@ export function publicPromo(promo) {
 
 // ------------------------------------------------------------------ checkout
 
-export async function evaluatePromo({ code, customerId, restaurant, subtotal, deliveryFee, now = new Date() }) {
+export async function evaluatePromo({ code, customerId, restaurant, subtotal, deliveryFee, fulfillment = "delivery", now = new Date() }) {
   if (!isValidCode(code)) throw notFound();
   const promo = await PromoCode.findOne({ code: normalizeCode(code) }).lean();
 
   if (!promo || promo.status === "archived") throw notFound();
   if (promo.assignedTo && String(promo.assignedTo) !== String(customerId)) throw notFound();
   if (promo.status !== "active") throw fail("inactive", 400, "PROMO_INACTIVE");
+  if (fulfillment === "pickup" && promo.type === "free_delivery") throw fail("notForPickup", 400, "PROMO_NOT_FOR_PICKUP");
 
   if (promo.scope === "restaurant" && String(promo.restaurant) !== String(restaurant._id)) {
     throw fail("wrongRestaurant", 400, "PROMO_WRONG_RESTAURANT");
@@ -188,15 +189,16 @@ export async function releaseOrphanedRedemptions(now = new Date(), batch = 100) 
   return released;
 }
 
-export async function validateForCheckout({ customerId, code, restaurantId }) {
+export async function validateForCheckout({ customerId, code, restaurantId, fulfillment = "delivery" }) {
   if (!mongoose.Types.ObjectId.isValid(restaurantId)) throw notFound();
   const restaurant = await Restaurant.findById(restaurantId).select("currency").lean();
   if (!restaurant) throw notFound();
   const cart = await Cart.findOne({ user: customerId, restaurant: restaurantId }).populate("items.menuItem");
   if (cart) repriceCartLines(cart);
   const subtotal = toMoney(cart?.totalPrice ?? 0);
-  const { deliveryFee } = pricingFor(restaurant.currency);
-  const { promo, discount } = await evaluatePromo({ code, customerId, restaurant, subtotal, deliveryFee });
+  const isPickup = fulfillment === "pickup";
+  const deliveryFee = isPickup ? 0 : pricingFor(restaurant.currency).deliveryFee;
+  const { promo, discount } = await evaluatePromo({ code, customerId, restaurant, subtotal, deliveryFee, fulfillment: isPickup ? "pickup" : "delivery" });
   return { promo: publicPromo(promo), discount, subtotal };
 }
 

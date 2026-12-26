@@ -64,3 +64,16 @@ describe("RestaurantCard availability", () => {
     expect(screen.queryByText("Closed")).not.toBeInTheDocument();
   });
 });
+
+describe("RestaurantCard pickup", () => {
+  it("shows a pickup badge with the discount when the restaurant offers it", () => {
+    renderCard({ pickup: { enabled: true, discountPercent: 10 } });
+    expect(screen.getByText("Pickup −10%")).toBeInTheDocument();
+    expect(screen.getByText("Offers pickup at the counter with 10% off")).toBeInTheDocument();
+  });
+
+  it("shows no pickup badge when pickup is off", () => {
+    renderCard({ pickup: { enabled: false, discountPercent: 10 } });
+    expect(screen.queryByText(/Pickup/)).not.toBeInTheDocument();
+  });
+});

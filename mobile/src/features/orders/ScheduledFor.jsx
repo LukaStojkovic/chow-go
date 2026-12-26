@@ -14,7 +14,7 @@ export function ScheduledFor({ order, prepMinutes, showCancelHint = false }) {
   if (!order?.isScheduled || !order.scheduledFor) return null;
 
   const when = formatScheduledFor(order.scheduledFor, now);
-  const hint = t("order:scheduled.hint", { minutes: kitchenLeadMinutes(prepMinutes) });
+  const hint = t("order:scheduled.hint", { minutes: kitchenLeadMinutes(prepMinutes, order.fulfillment) });
 
   return (
     <View

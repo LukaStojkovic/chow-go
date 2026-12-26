@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useMyVouchers, useValidatePromo } from "@/hooks/Promo/usePromo";
 
-export function PromoCodeField({ restaurantId, currency, applied, onApply, onRemove }) {
+export function PromoCodeField({ restaurantId, currency, fulfillment = "delivery", applied, onApply, onRemove }) {
   const { t } = useTranslation(["promo", "errors"]);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState(null);
@@ -21,7 +21,7 @@ export function PromoCodeField({ restaurantId, currency, applied, onApply, onRem
     if (!code || !restaurantId) return;
     setError(null);
     validate.mutate(
-      { code, restaurantId },
+      { code, restaurantId, fulfillment },
       {
         onSuccess: (result) => {
           setDraft("");

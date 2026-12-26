@@ -23,10 +23,12 @@ export function OrderActionsDropdown({
   onCancel,
   onMarkPreparing,
   onMarkReady,
+  onMarkCollected,
   isConfirming,
   isRejecting,
   isCancelling,
   isUpdating,
+  isCollecting = false,
 }) {
   const { t } = useTranslation(["seller", "common"]);
   const getMenuItems = () => {
@@ -104,6 +106,16 @@ export function OrderActionsDropdown({
         );
       case "ready":
         return (
+          <>
+          {order.fulfillment === "pickup" && onMarkCollected && (
+            <>
+              <DropdownMenuItem onClick={() => onMarkCollected(order._id)} disabled={isCollecting}>
+                <CheckCircle className="w-4 h-4 mr-2" />
+                {t("pickup.markCollected")}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          )}
           <DropdownMenuItem
             onClick={() => onCancel(order._id)}
             disabled={isCancelling}
@@ -112,6 +124,7 @@ export function OrderActionsDropdown({
             <Ban className="w-4 h-4 mr-2" />
             {t("orders.actions.cancel")}
           </DropdownMenuItem>
+          </>
         );
       default:
         return null;

@@ -13,6 +13,7 @@ import { useConfirmOrder } from "@/hooks/SellerOrders/useConfirmOrder";
 import { useRejectOrder } from "@/hooks/SellerOrders/useRejectOrder";
 import { useCancelRestaurantOrder } from "@/hooks/SellerOrders/useCancelRestaurantOrder";
 import { useUpdateOrderStatus } from "@/hooks/SellerOrders/useUpdateOrderStatus";
+import { useMarkCollected } from "@/hooks/SellerOrders/useMarkCollected";
 import { OrderStatsCard } from "@/components/Seller/Orders/OrderStatsCard";
 import { OrdersTableHeader } from "@/components/Seller/Orders/OrdersTableHeader";
 import { OrderTableRow } from "@/components/Seller/Orders/OrderTableRow";
@@ -87,6 +88,7 @@ export const SellerOrders = () => {
   const { rejectOrder, isRejecting } = useRejectOrder();
   const { cancelRestaurantOrder, isCancelling } = useCancelRestaurantOrder();
   const { updateOrderStatus, isUpdating } = useUpdateOrderStatus();
+  const { markCollected, isCollecting } = useMarkCollected();
 
   const handleConfirmOrder = (orderId) => {
     setConfirmDialog({ isOpen: true, orderId });
@@ -261,6 +263,8 @@ export const SellerOrders = () => {
                         onCancel={handleCancelOrder}
                         onMarkPreparing={handleMarkAsPreparing}
                         onMarkReady={handleMarkAsReady}
+                        onMarkCollected={markCollected}
+                        isCollecting={isCollecting}
                         isConfirming={isConfirming}
                         isRejecting={isRejecting}
                         isCancelling={isCancelling}

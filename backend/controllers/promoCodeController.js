@@ -5,6 +5,7 @@ export async function validatePromo(req, res) {
     customerId: req.user._id,
     code: req.body?.code,
     restaurantId: req.body?.restaurantId,
+    fulfillment: req.body?.fulfillment,
   });
   res.status(200).json({ data });
 }

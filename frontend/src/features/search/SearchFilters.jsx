@@ -89,6 +89,10 @@ export function SearchFilters({ filters, onChange, activeCount, onReset }) {
             </FilterChip>
           ))}
 
+        <FilterChip isActive={Boolean(filters.pickup)} onClick={() => set({ pickup: !filters.pickup })}>
+          {t("discover:filters.pickup")}
+        </FilterChip>
+
         {activeCount > 0 && (
           <Button variant="ghost" size="sm" onClick={onReset}>
             <X aria-hidden="true" />

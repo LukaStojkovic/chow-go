@@ -3,9 +3,11 @@ import {
   exportOrders,
   exportPayoutOrders,
   getClosures,
+  getPickup,
   getStatus,
   listPayouts,
   setClosures,
+  setPickup,
   setStatus,
 } from "../controllers/sellerReportController.js";
 import { protectedRoute } from "../middlewares/authMiddleware.js";
@@ -23,5 +25,7 @@ router.get("/closures", ...seller, getClosures);
 router.put("/closures", ...seller, setClosures);
 router.get("/status", ...seller, getStatus);
 router.post("/status", ...seller, setStatus);
+router.get("/pickup", ...seller, getPickup);
+router.put("/pickup", ...seller, setPickup);
 
 export default router;

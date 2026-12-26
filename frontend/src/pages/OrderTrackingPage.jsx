@@ -56,6 +56,8 @@ import { OrderRating } from "@/features/orders/OrderRating";
 import { OrderTrackingLiveMap } from "@/components/OrderTracking/OrderTrackingLiveMap";
 import { ArrivalEstimate } from "@/components/OrderTracking/ArrivalEstimate";
 import { ScheduledDelivery } from "@/features/orders/ScheduledDelivery";
+import { PickupDetails } from "@/features/orders/PickupDetails";
+import { cancellationReasonText, withPickupView } from "@/features/orders/pickup";
 
 /** A labelled block of order metadata. */
 function InfoCard({ icon: Icon, title, children, action }) {
@@ -133,7 +135,7 @@ export default function OrderTrackingPage() {
     );
   }
 
-  const order = toOrderView(raw);
+  const order = withPickupView(toOrderView(raw), raw);
 
   if (!order) {
     return (
@@ -170,7 +172,7 @@ export default function OrderTrackingPage() {
                       {t("order:detail.placedAt", { value: formatOrderDate(order.placedAt) })}
                     </p>
                   </div>
-                  <OrderStatusBadge status={order.status} size="lg" />
+                  <OrderStatusBadge status={order.status} isPickup={order.isPickup} size="lg" />
                 </div>
 
                 {isCancelled ? (
@@ -185,7 +187,7 @@ export default function OrderTrackingPage() {
                     <div>
                       <p className="text-label text-foreground">{order.statusLabel}</p>
                       <p className="text-body-sm text-muted-foreground mt-0.5">
-                        {order.cancellationReason || t("detail.noReasonRefund")}
+                        {cancellationReasonText(order.cancellationReason) || t("detail.noReasonRefund")}
                       </p>
                     </div>
                   </div>
@@ -196,6 +198,8 @@ export default function OrderTrackingPage() {
                         order={order}
                         releaseAt={raw?.releaseAt}
                       />
+                    ) : order.isPickup ? (
+                      <PickupDetails order={order} rawRestaurant={raw?.restaurant} />
                     ) : (
                       <ArrivalEstimate order={order} routeSeconds={routeSeconds} />
                     )}
@@ -204,7 +208,7 @@ export default function OrderTrackingPage() {
                 )}
               </Card>
 
-              {!isCancelled && <OrderTrackingLiveMap orderId={orderId} order={raw} onRouteSeconds={setRouteSeconds} />}
+              {!isCancelled && !order.isPickup && <OrderTrackingLiveMap orderId={orderId} order={raw} onRouteSeconds={setRouteSeconds} />}
 
               {order.courier && (
                 <InfoCard
@@ -272,16 +276,22 @@ export default function OrderTrackingPage() {
                   </div>
                 </InfoCard>
 
-                <InfoCard icon={MapPin} title={t("profile:delivery.deliverTo")}>
-                  <p className="text-body-sm text-muted-foreground">
-                    {order.deliveryAddress || t("detail.noAddress")}
-                  </p>
-                  {order.deliveryNotes && (
-                    <p className="text-caption text-muted-foreground italic">
-                      {order.deliveryNotes}
+                {order.isPickup ? (
+                  <InfoCard icon={MapPin} title={t("pickup.label")}>
+                    <p className="text-body-sm text-muted-foreground">{t("pickup.payAtCounter")}</p>
+                  </InfoCard>
+                ) : (
+                  <InfoCard icon={MapPin} title={t("profile:delivery.deliverTo")}>
+                    <p className="text-body-sm text-muted-foreground">
+                      {order.deliveryAddress || t("detail.noAddress")}
                     </p>
-                  )}
-                </InfoCard>
+                    {order.deliveryNotes && (
+                      <p className="text-caption text-muted-foreground italic">
+                        {order.deliveryNotes}
+                      </p>
+                    )}
+                  </InfoCard>
+                )}
               </div>
 
               {order.notes && (
@@ -314,9 +324,11 @@ export default function OrderTrackingPage() {
                     totalLabel={t("basket:summary.total")}
                   />
                   <p className="text-caption text-muted-foreground mt-2">
-                    {t("confirmed.payingByValue", {
-                      method: order.paymentMethodLabel,
-                    })}
+                    {order.isPickup
+                      ? t("pickup.payAtCounter")
+                      : t("confirmed.payingByValue", {
+                          method: order.paymentMethodLabel,
+                        })}
                   </p>
                 </div>
               </Card>

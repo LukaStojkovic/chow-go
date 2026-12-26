@@ -24,6 +24,13 @@ import { parsePagination } from "../utils/pagination.js";
 import { estimatedDeliveryAt } from "../utils/deliveryEta.js";
 import { orderingBlockedError } from "../utils/restaurantAvailability.js";
 import { busyExtraMinutes } from "@chowgo/shared/restaurantStatus";
+import {
+  FULFILLMENT_TYPES,
+  generatePickupCode,
+  offersPickup,
+  pickupDiscountFor,
+  pickupSettings,
+} from "@chowgo/shared/pickup";
 import { releaseTimeFor, schedulingInputs, slotProblem } from "@chowgo/shared/scheduling";
 
 export async function createOrder(req, res, next) {
@@ -37,7 +44,13 @@ export async function createOrder(req, res, next) {
       deliveryType: requestedDeliveryType,
       promoCode,
       scheduledFor: requestedSlot,
+      fulfillment: requestedFulfillment,
     } = req.body;
+    if (requestedFulfillment !== undefined && !FULFILLMENT_TYPES.includes(requestedFulfillment)) {
+      return next(new AppError("errors:order.fulfillmentInvalid", 400, "FULFILLMENT_INVALID"));
+    }
+    const fulfillment = requestedFulfillment ?? "delivery";
+    const isPickup = fulfillment === "pickup";
     const isScheduled = requestedSlot !== undefined && requestedSlot !== null && requestedSlot !== "";
     // Priority means "jump the queue now", which a delivery booked for later
     // has no use for.
@@ -45,7 +58,7 @@ export async function createOrder(req, res, next) {
 
     const userId = req.user._id;
 
-    if (!restaurantId || !deliveryAddressId || !paymentMethod) {
+    if (!restaurantId || (!isPickup && !deliveryAddressId) || !paymentMethod) {
       return next(new AppError("Missing required fields", 400));
     }
 
@@ -58,7 +71,7 @@ export async function createOrder(req, res, next) {
     if (idempotencyKey) {
       const existing = await Order.findOne({ idempotencyKey, customer: userId })
         .populate("customer", "name email phoneNumber")
-        .populate("restaurant", "name profilePicture address phone")
+        .populate("restaurant", "name profilePicture address phone location")
         .populate("items.menuItem", "name imageUrls");
 
       if (existing) {
@@ -79,13 +92,15 @@ export async function createOrder(req, res, next) {
       return next(new AppError("Cart is empty", 400));
     }
 
-    const deliveryAddress = await Addresses.findOne({
-      _id: deliveryAddressId,
-      userId,
-      isDeleted: false,
-    });
+    const deliveryAddress = isPickup
+      ? null
+      : await Addresses.findOne({
+          _id: deliveryAddressId,
+          userId,
+          isDeleted: false,
+        });
 
-    if (!deliveryAddress) {
+    if (!isPickup && !deliveryAddress) {
       return next(new AppError("Delivery address not found", 404));
     }
 
@@ -99,11 +114,14 @@ export async function createOrder(req, res, next) {
 
     const blocked = orderingBlockedError(restaurant, { allowScheduled: isScheduled });
     if (blocked) return next(blocked);
+    if (isPickup && !offersPickup(restaurant)) {
+      return next(new AppError("errors:order.pickupUnavailable", 400, "PICKUP_UNAVAILABLE"));
+    }
 
     // Validated with the same rule the clients build their time picker from.
     let scheduledFor = null;
     if (isScheduled) {
-      const problem = slotProblem(schedulingInputs(restaurant), requestedSlot);
+      const problem = slotProblem(schedulingInputs(restaurant, fulfillment), requestedSlot);
       if (problem) {
         return next(new AppError(`errors:order.schedule.${problem}`, 400, problem));
       }
@@ -111,7 +129,7 @@ export async function createOrder(req, res, next) {
     }
 
     const restaurantPoint = toLatLng(restaurant.location?.coordinates);
-    const addressPoint = toLatLng(deliveryAddress.location?.coordinates);
+    const addressPoint = isPickup ? null : toLatLng(deliveryAddress.location?.coordinates);
     if (restaurantPoint && addressPoint) {
       const km = haversineMeters(restaurantPoint, addressPoint) / 1000;
       if (km > env.deliveryRadiusKm) {
@@ -155,9 +173,10 @@ export async function createOrder(req, res, next) {
       );
     }
     const pricing = pricingFor(restaurant.currency);
-    const deliveryFee = pricing.deliveryFee;
+    const deliveryFee = isPickup ? 0 : pricing.deliveryFee;
     const serviceFee = pricing.serviceFee;
-    const priorityFee = deliveryType === "priority" ? pricing.priorityFee : 0;
+    const priorityFee = !isPickup && deliveryType === "priority" ? pricing.priorityFee : 0;
+    const pickupDiscount = isPickup ? pickupDiscountFor(subtotal, pickupSettings(restaurant).discountPercent) : 0;
     const tax = toMoney(subtotal * pricing.taxRate);
     // Uncapped, a 99999 tip was shown to every courier in the pool as bait and
     // added to the cash they had to collect; "1e400" parsed to Infinity.
@@ -165,15 +184,17 @@ export async function createOrder(req, res, next) {
     if (!Number.isFinite(tipNumber) || tipNumber < 0 || tipNumber > pricing.maxTip) {
       return next(new AppError("errors:order.tipInvalid", 400, "TIP_INVALID", { max: pricing.maxTip }));
     }
-    const tipAmount = toMoney(tipNumber);
+    // A tip goes to the courier, and a pickup has none.
+    const tipAmount = isPickup ? 0 : toMoney(tipNumber);
     const applied = promoCode
-      ? await evaluatePromo({ code: promoCode, customerId: userId, restaurant, subtotal, deliveryFee })
+      ? await evaluatePromo({ code: promoCode, customerId: userId, restaurant, subtotal, deliveryFee, fulfillment })
       : null;
     const discount = applied?.discount ?? 0;
     const total = Math.max(
       0,
-      sumMoney(subtotal, deliveryFee, serviceFee, priorityFee, tax, tipAmount, -discount),
+      sumMoney(subtotal, deliveryFee, serviceFee, priorityFee, tax, tipAmount, -discount, -pickupDiscount),
     );
+    const prepMinutes = (restaurant.estimatedPreparationTime || 30) + busyExtraMinutes(restaurant);
 
     const order = new Order({
       customer: userId,
@@ -186,18 +207,23 @@ export async function createOrder(req, res, next) {
         specialInstructions: item.specialInstructions,
         options: item.options?.length ? item.options : undefined,
       })),
-      deliveryAddress: deliveryAddressId,
-      deliveryAddressSnapshot: {
-        label: deliveryAddress.label,
-        fullAddress: deliveryAddress.fullAddress,
-        buildingName: deliveryAddress.buildingName,
-        apartment: deliveryAddress.apartment,
-        floor: deliveryAddress.floor,
-        entrance: deliveryAddress.entrance,
-        doorCode: deliveryAddress.doorCode,
-        notes: deliveryAddress.notes,
-        location: deliveryAddress.location,
-      },
+      fulfillment,
+      ...(isPickup
+        ? { pickupCode: generatePickupCode(), pickupDiscount }
+        : {
+            deliveryAddress: deliveryAddressId,
+            deliveryAddressSnapshot: {
+              label: deliveryAddress.label,
+              fullAddress: deliveryAddress.fullAddress,
+              buildingName: deliveryAddress.buildingName,
+              apartment: deliveryAddress.apartment,
+              floor: deliveryAddress.floor,
+              entrance: deliveryAddress.entrance,
+              doorCode: deliveryAddress.doorCode,
+              notes: deliveryAddress.notes,
+              location: deliveryAddress.location,
+            },
+          }),
       currency: pricing.currency,
       subtotal,
       deliveryFee,
@@ -221,15 +247,18 @@ export async function createOrder(req, res, next) {
       paymentMethod,
       idempotencyKey,
       customerNotes: customerNotes || "",
-      estimatedPreparationTime: (restaurant.estimatedPreparationTime || 30) + busyExtraMinutes(restaurant),
+      estimatedPreparationTime: prepMinutes,
+      // For pickup this is when the food should be ready at the counter.
       estimatedDeliveryTime: scheduledFor
         ? scheduledFor
-        : estimatedDeliveryAt((restaurant.estimatedPreparationTime || 30) + busyExtraMinutes(restaurant), deliveryType === "priority"),
+        : isPickup
+          ? new Date(Date.now() + prepMinutes * 60 * 1000)
+          : estimatedDeliveryAt(prepMinutes, deliveryType === "priority"),
       ...(scheduledFor
         ? {
             status: "scheduled",
             scheduledFor,
-            releaseAt: releaseTimeFor(scheduledFor, restaurant.estimatedPreparationTime),
+            releaseAt: releaseTimeFor(scheduledFor, restaurant.estimatedPreparationTime, fulfillment),
           }
         : {}),
     });
@@ -265,11 +294,13 @@ export async function createOrder(req, res, next) {
           });
         }
 
-        await Addresses.updateOne(
-          { _id: deliveryAddress._id },
-          { $set: { lastUsedAt: new Date() } },
-          { session },
-        );
+        if (deliveryAddress) {
+          await Addresses.updateOne(
+            { _id: deliveryAddress._id },
+            { $set: { lastUsedAt: new Date() } },
+            { session },
+          );
+        }
 
         await Notification.create(
           [
@@ -297,7 +328,7 @@ export async function createOrder(req, res, next) {
       if (err?.code === 11000 && idempotencyKey) {
         const winner = await Order.findOne({ idempotencyKey, customer: userId })
           .populate("customer", "name email phoneNumber")
-          .populate("restaurant", "name profilePicture address phone")
+          .populate("restaurant", "name profilePicture address phone location")
           .populate("items.menuItem", "name imageUrls");
 
         if (winner) {
@@ -315,7 +346,7 @@ export async function createOrder(req, res, next) {
 
     const populatedOrder = await Order.findById(order._id)
       .populate("customer", "name email phoneNumber")
-      .populate("restaurant", "name profilePicture address phone")
+      .populate("restaurant", "name profilePicture address phone location")
       .populate("items.menuItem", "name imageUrls");
 
     // A scheduled order reaches the kitchen when the cron releases it.
@@ -346,7 +377,7 @@ export async function getCustomerOrders(req, res, next) {
 
 
     const orders = await Order.find(query)
-      .populate("restaurant", "name profilePicture address phone")
+      .populate("restaurant", "name profilePicture address phone location")
       .populate("courier", "fullName phoneNumber profilePicture vehicleType")
       .sort({ createdAt: -1 })
       .skip(skip)

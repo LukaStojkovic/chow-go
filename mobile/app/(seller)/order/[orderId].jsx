@@ -3,12 +3,11 @@ import { useTranslation } from "react-i18next";
 import { ScrollView, View } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import { toOrderView } from "@chowgo/shared/adapters/order";
 import { formatPrice } from "@chowgo/shared/format";
 import { errorMessage } from "@/api/client";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { Skeleton } from "@/components/feedback/Skeleton";
-import { AlertTriangle } from "lucide-react-native";
+import { AlertTriangle, ShoppingBag } from "lucide-react-native";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 
@@ -19,7 +18,8 @@ import { Text } from "@/components/ui/Text";
 import { shortStatus } from "@/features/orders/orderStatus";
 import { RejectOrderPrompt } from "@/features/seller/RejectOrderPrompt";
 import { ScheduledFor } from "@/features/orders/ScheduledFor";
-import { useCancelRestaurantOrder, useRejectOrder } from "@/hooks/SellerOrders/useSellerOrders";
+import { orderView } from "@/features/pickup/pickupOrder";
+import { useCancelRestaurantOrder, useMarkCollected, useRejectOrder } from "@/hooks/SellerOrders/useSellerOrders";
 import { getRestaurantOrderById } from "@/services/apiRestaurantOrder";
 import { toast } from "@/store/useToastStore";
 import { useTokens } from "@/theme/useTokens";
@@ -32,6 +32,7 @@ export default function SellerOrderDetail() {
   const { orderId } = useLocalSearchParams();
   const cancel = useCancelRestaurantOrder();
   const reject = useRejectOrder();
+  const collect = useMarkCollected();
   const [cancelling, setCancelling] = useState(false);
   const { color } = useTokens();
 
@@ -68,7 +69,17 @@ export default function SellerOrderDetail() {
     );
   }
 
-  const order = toOrderView(data);
+  const order = orderView(data);
+  const collectable = order.isPickup && order.status === "ready";
+
+  async function markCollected() {
+    try {
+      await collect.mutateAsync({ orderId });
+      toast.success(t("seller:pickup.collected"));
+    } catch (error) {
+      toast.error(t("seller:pickup.collectFailed"), { description: errorMessage(error) });
+    }
+  }
   const rejectable = order.status === "scheduled";
   const pulling = rejectable ? reject : cancel;
 
@@ -88,6 +99,34 @@ export default function SellerOrderDetail() {
           </View>
           <Text variant="price-lg">{formatPrice(order.pricing?.total ?? 0)}</Text>
         </Card>
+
+        {order.isPickup ? (
+          <Card className="gap-3">
+            <View className="flex-row items-center gap-3">
+              <Badge tone="info" icon={ShoppingBag}>
+                {t("seller:pickup.badge")}
+              </Badge>
+              <Text variant="body-sm" tone="muted" className="flex-1" numberOfLines={2}>
+                {t("order:pickup.payAtCounter")}
+              </Text>
+            </View>
+            {order.pickupCode ? (
+              <View className="items-center rounded-md bg-primary-subtle py-3">
+                <Text variant="caption" tone="muted">
+                  {t("order:pickup.code")}
+                </Text>
+                <Text variant="price-xl" tone="primary">
+                  {order.pickupCode}
+                </Text>
+              </View>
+            ) : null}
+            {collectable ? (
+              <Button size="lg" fullWidth loading={collect.isPending} onPress={markCollected}>
+                {t("seller:pickup.markCollected")}
+              </Button>
+            ) : null}
+          </Card>
+        ) : null}
 
         {order.isScheduled ? (
           <Card>
@@ -154,6 +193,7 @@ export default function SellerOrderDetail() {
           </Card>
         ) : null}
 
+        {order.isPickup ? null : (
         <Card className="gap-3">
           <View className="flex-row items-start gap-3">
             <View className="flex-1">
@@ -182,6 +222,7 @@ export default function SellerOrderDetail() {
             </>
           ) : null}
         </Card>
+        )}
 
         {rejectable ? (
           <Button

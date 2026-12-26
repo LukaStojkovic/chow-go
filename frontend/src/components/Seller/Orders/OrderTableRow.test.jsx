@@ -8,13 +8,14 @@ import { OrderTableRow } from "./OrderTableRow";
 
 const SLOT = new Date(2026, 9, 12, 19, 30);
 
-function renderRow(status) {
+function renderRow(status, extra = {}) {
   const handlers = {
     onConfirm: vi.fn(),
     onReject: vi.fn(),
     onCancel: vi.fn(),
     onMarkPreparing: vi.fn(),
     onMarkReady: vi.fn(),
+    onMarkCollected: vi.fn(),
   };
   renderWithProviders(
     <table>
@@ -30,6 +31,7 @@ function renderRow(status) {
             items: [{ name: "Burger", quantity: 1 }],
             total: 1300,
             currency: "RSD",
+            ...extra,
           }}
           {...handlers}
         />
@@ -61,5 +63,28 @@ describe("OrderTableRow for a scheduled order", () => {
 
     await user.click(screen.getByRole("button", { name: "More actions" }));
     expect(await screen.findByRole("menuitem", { name: "Accept" })).toBeInTheDocument();
+  });
+});
+
+describe("OrderTableRow for a pickup order", () => {
+  it("shows the pickup badge and code, and marks a ready order collected", async () => {
+    const { handlers, user } = renderRow("ready", { fulfillment: "pickup", pickupCode: "4821" });
+
+    expect(screen.getByText("Pickup")).toBeInTheDocument();
+    expect(screen.getByText("Code 4821")).toBeInTheDocument();
+    expect(screen.getByText("Waiting at the counter")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Mark as collected" }));
+    expect(handlers.onMarkCollected).toHaveBeenCalledWith("o1");
+  });
+
+  it("offers no collect action for a delivery order", () => {
+    renderRow("ready");
+    expect(screen.queryByRole("button", { name: "Mark as collected" })).not.toBeInTheDocument();
+  });
+
+  it("shows why an uncollected pickup was cancelled", () => {
+    renderRow("cancelled", { fulfillment: "pickup", cancellationReason: "Not collected at the counter in time" });
+    expect(screen.getByText("Not collected at the counter in time")).toBeInTheDocument();
   });
 });

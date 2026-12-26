@@ -78,11 +78,13 @@ export function FeeBreakdown({ pricing, showTotal = true, totalLabel, className 
     <dl className={cn("space-y-2", className)}>
       <Row label={t("summary.subtotal")} value={formatPrice(pricing.subtotal, { currency: pricing.currency })} />
 
-      <Row
-        label={t("summary.deliveryFee")}
-        value={formatFee(pricing.deliveryFee, { currency: pricing.currency })}
-        hint={t("summary.deliveryFeeHint")}
-      />
+      {pricing.fulfillment !== "pickup" && (
+        <Row
+          label={t("summary.deliveryFee")}
+          value={formatFee(pricing.deliveryFee, { currency: pricing.currency })}
+          hint={t("summary.deliveryFeeHint")}
+        />
+      )}
 
       <Row
         label={t("summary.serviceFee")}
@@ -101,6 +103,14 @@ export function FeeBreakdown({ pricing, showTotal = true, totalLabel, className 
       {pricing.tax > 0 && <Row label={t("summary.tax")} value={formatPrice(pricing.tax, { currency: pricing.currency })} />}
 
       {pricing.tip > 0 && <Row label={t("summary.tip")} value={formatPrice(pricing.tip, { currency: pricing.currency })} />}
+
+      {pricing.pickupDiscount > 0 && (
+        <Row
+          label={t("pickup.discount")}
+          value={`-${formatPrice(pricing.pickupDiscount, { currency: pricing.currency })}`}
+          tone="discount"
+        />
+      )}
 
       {pricing.discount > 0 && (
         <Row

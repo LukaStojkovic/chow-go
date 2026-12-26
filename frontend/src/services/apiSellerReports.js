@@ -35,3 +35,13 @@ export async function saveClosures(closures) {
   const res = await axiosInstance.put("/restaurant/closures", { closures });
   return res.data.data;
 }
+
+export async function getPickupSettings() {
+  const res = await axiosInstance.get("/restaurant/pickup");
+  return res.data.data;
+}
+
+export async function savePickupSettings(settings) {
+  const res = await axiosInstance.put("/restaurant/pickup", settings);
+  return res.data.data;
+}

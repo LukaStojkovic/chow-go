@@ -25,6 +25,7 @@ const selectClass = cn(
  * @param {(mode: "asap" | "later") => void} props.onModeChange
  * @param {(slot: string | null) => void} props.onSlotChange
  * @param {string | null} [props.error]
+ * @param {"delivery" | "pickup"} [props.fulfillment]
  */
 export function DeliveryTimeStep({
   step,
@@ -36,8 +37,11 @@ export function DeliveryTimeStep({
   onModeChange,
   onSlotChange,
   error = null,
+  fulfillment = "delivery",
 }) {
   const { t } = useTranslation(["basket", "common"]);
+  const isPickup = fulfillment === "pickup";
+  const title = isPickup ? t("pickup.timeTitle") : t("schedule.title");
   const [selectedDay, setSelectedDay] = useState(null);
 
   const days = useMemo(() => groupSlotsByDay(slots, now), [slots, now]);
@@ -62,20 +66,20 @@ export function DeliveryTimeStep({
   return (
     <CheckoutSection
       step={step}
-      title={t("schedule.title")}
+      title={title}
       isComplete={mode === "asap" || Boolean(slot)}
       description={isClosedNow ? t("schedule.closedNow") : undefined}
     >
       <fieldset className="space-y-2">
-        <legend className="sr-only">{t("schedule.title")}</legend>
+        <legend className="sr-only">{title}</legend>
         <OptionRow
           id="timing-asap"
           name="delivery-timing"
           checked={mode === "asap"}
           disabled={isClosedNow}
           onSelect={() => onModeChange("asap")}
-          label={t("schedule.asap")}
-          description={isClosedNow ? t("schedule.required") : undefined}
+          label={isPickup ? t("pickup.asap") : t("schedule.asap")}
+          description={isClosedNow ? (isPickup ? t("pickup.required") : t("schedule.required")) : undefined}
         />
         <OptionRow
           id="timing-later"
@@ -89,7 +93,9 @@ export function DeliveryTimeStep({
 
       {!hasSlots && (
         <p role="status" className="text-body-sm text-muted-foreground mt-3">
-          {t("schedule.noSlots", { days: SCHEDULING.maxDaysAhead })}
+          {isPickup
+            ? t("pickup.noSlots", { days: SCHEDULING.maxDaysAhead })
+            : t("schedule.noSlots", { days: SCHEDULING.maxDaysAhead })}
         </p>
       )}
 
@@ -138,7 +144,9 @@ export function DeliveryTimeStep({
 
           {slot && (
             <p aria-live="polite" className="text-body-sm text-muted-foreground">
-              {t("schedule.summary", { when: formatScheduledFor(slot, now) })}
+              {isPickup
+                ? t("pickup.summary", { when: formatScheduledFor(slot, now) })
+                : t("schedule.summary", { when: formatScheduledFor(slot, now) })}
             </p>
           )}
         </div>

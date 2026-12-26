@@ -52,7 +52,11 @@ const NOTIFICATION_TEMPLATES = {
 function render(type, order, locale) {
   if (!NOTIFICATION_TEMPLATES[type]) return null;
 
-  const params = { number: order?.orderNumber ?? "" };
+  const params = { number: order?.orderNumber ?? "", code: order?.pickupCode ?? "" };
+  if (order?.fulfillment === "pickup") {
+    const title = tFor(locale, `order:notification.${type}_pickup.title`, { ...params, defaultValue: "" });
+    if (title) return { title, body: tFor(locale, `order:notification.${type}_pickup.body`, params) };
+  }
   return {
     title: tFor(locale, `order:notification.${type}.title`, params),
     body: tFor(locale, `order:notification.${type}.body`, params),

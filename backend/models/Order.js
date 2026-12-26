@@ -66,10 +66,19 @@ const orderSchema = new mongoose.Schema(
       },
     },
 
+    // Pickup orders are collected at the counter (@chowgo/shared/pickup): no
+    // address, no courier, no delivery or priority fee, no tip.
+    fulfillment: { type: String, enum: ["delivery", "pickup"], default: "delivery" },
+    pickupCode: { type: String, match: /^[0-9]{4}$/ },
+    pickupDiscount: { type: Number, min: 0, default: 0, set: moneySetter },
+    collectedAt: Date,
+
     deliveryAddress: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Addresses",
-      required: true,
+      required() {
+        return this.fulfillment !== "pickup";
+      },
     },
     deliveryAddressSnapshot: {
       label: String,
@@ -81,7 +90,9 @@ const orderSchema = new mongoose.Schema(
       doorCode: String,
       notes: String,
       location: {
-        type: { type: String, enum: ["Point"], default: "Point" },
+        // No default: a pickup order has no address, and a bare { type: "Point" }
+        // without coordinates is rejected by the 2dsphere index.
+        type: { type: String, enum: ["Point"] },
         coordinates: [Number],
       },
     },

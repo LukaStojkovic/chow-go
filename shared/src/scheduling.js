@@ -139,15 +139,15 @@ export function normalizeClosures(input, todayKey) {
   return { closures };
 }
 
-/** Minutes before a delivery time that the kitchen has to start. */
-export function kitchenLeadMinutes(prepMinutes) {
+/** Minutes before a delivery (or pickup) time that the kitchen has to start. Pickup has no ride. */
+export function kitchenLeadMinutes(prepMinutes, fulfillment = "delivery") {
   const prep = Number(prepMinutes) > 0 ? Number(prepMinutes) : SCHEDULING.defaultPrepMinutes;
-  return prep + SCHEDULING.travelMinutes;
+  return prep + (fulfillment === "pickup" ? 0 : SCHEDULING.travelMinutes);
 }
 
 /** When a scheduled order should reach the restaurant as a new order. */
-export function releaseTimeFor(scheduledFor, prepMinutes) {
-  return new Date(new Date(scheduledFor).getTime() - kitchenLeadMinutes(prepMinutes) * MINUTE);
+export function releaseTimeFor(scheduledFor, prepMinutes, fulfillment = "delivery") {
+  return new Date(new Date(scheduledFor).getTime() - kitchenLeadMinutes(prepMinutes, fulfillment) * MINUTE);
 }
 
 const ceilToStep = (time) => {
@@ -165,12 +165,12 @@ const ceilToStep = (time) => {
  * @param {Date} [now]
  * @returns {null | "SCHEDULE_INVALID" | "SCHEDULE_TOO_SOON" | "SCHEDULE_TOO_FAR" | "SCHEDULE_CLOSED"}
  */
-export function slotProblem({ schedule, timeZone, prepMinutes, closures, pause }, slot, now = new Date()) {
+export function slotProblem({ schedule, timeZone, prepMinutes, closures, pause, fulfillment }, slot, now = new Date()) {
   const time = new Date(slot).getTime();
   if (!Number.isFinite(time) || time % (SCHEDULING.stepMinutes * MINUTE) !== 0) return "SCHEDULE_INVALID";
   if (time < now.getTime() + SCHEDULING.minLeadMinutes * MINUTE) return "SCHEDULE_TOO_SOON";
   if (time > now.getTime() + SCHEDULING.maxDaysAhead * 24 * 60 * MINUTE) return "SCHEDULE_TOO_FAR";
-  const release = releaseTimeFor(time, prepMinutes);
+  const release = releaseTimeFor(time, prepMinutes, fulfillment);
   if (pause?.indefinite || (pause?.until && new Date(pause.until) > release)) return "SCHEDULE_CLOSED";
   if (!isOpenAt(schedule, release, timeZone, closures)) return "SCHEDULE_CLOSED";
   return null;
@@ -203,13 +203,14 @@ export function firstDeliverySlot(restaurant, now = new Date()) {
   return null;
 }
 
-/** The scheduling inputs a restaurant document or view carries. */
-export function schedulingInputs(restaurant) {
+/** The scheduling inputs a restaurant document or view carries; pass "pickup" for collection times. */
+export function schedulingInputs(restaurant, fulfillment = "delivery") {
   return {
     schedule: restaurant?.schedule,
     timeZone: restaurant?.timezone || DEFAULT_TIMEZONE,
     prepMinutes: restaurant?.estimatedPreparationTime,
     closures: restaurant?.closures ?? null,
     pause: restaurant?.pause ?? null,
+    fulfillment,
   };
 }

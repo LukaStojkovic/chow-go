@@ -1,7 +1,7 @@
 import { api } from "@/api/client";
 
-export async function validatePromoCode({ code, restaurantId }) {
-  const { data } = await api.post("/promo/validate", { code, restaurantId });
+export async function validatePromoCode({ code, restaurantId, fulfillment }) {
+  const { data } = await api.post("/promo/validate", { code, restaurantId, ...(fulfillment ? { fulfillment } : {}) });
   return data.data;
 }
 

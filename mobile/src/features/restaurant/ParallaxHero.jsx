@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, { interpolate, useAnimatedStyle } from "react-native-reanimated";
-import { Clock, MapPin, Star } from "lucide-react-native";
+import { Clock, MapPin, ShoppingBag, Star } from "lucide-react-native";
 import { formatDistance, formatFee, formatRating, formatReviewCount } from "@chowgo/shared/format";
 import { Badge } from "@/components/ui/Badge";
 import { Text } from "@/components/ui/Text";
@@ -114,6 +114,14 @@ export function ParallaxHero({ restaurant, preorder = false, scrollY }) {
                   ? t("restaurant:availability.closedNow")
                   : t("restaurant:availability.openNow")}
             </Badge>
+
+            {restaurant.pickup?.enabled ? (
+              <Badge tone="info" icon={ShoppingBag}>
+                {restaurant.pickup.discountPercent > 0
+                  ? t("restaurant:pickup.badgeDiscount", { percent: restaurant.pickup.discountPercent })
+                  : t("restaurant:pickup.badge")}
+              </Badge>
+            ) : null}
 
             {distance ? <Badge tone="neutral" icon={MapPin}>{t("common:units.away", { distance })}</Badge> : null}
           </View>

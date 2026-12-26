@@ -4,7 +4,8 @@ import { RefreshControl, View } from "react-native";
 import { FlashList } from "@shopify/flash-list";
 import { router } from "expo-router";
 import { LogIn, Receipt } from "lucide-react-native";
-import { ACTIVE_STATUS_FILTER, toOrderViews } from "@chowgo/shared/adapters/order";
+import { ACTIVE_STATUS_FILTER } from "@chowgo/shared/adapters/order";
+import { orderViews } from "@/features/pickup/pickupOrder";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { Skeleton } from "@/components/feedback/Skeleton";
 import { Segmented } from "@/components/ui/Chip";
@@ -48,7 +49,7 @@ export default function Orders() {
     );
   }
 
-  const orders = toOrderViews(query.data?.orders ?? []);
+  const orders = orderViews(query.data?.orders ?? []);
   const visible =
     tab === "active" ? orders : orders.filter((order) => order.lifecycle !== "active");
 

@@ -27,7 +27,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const CARD_PROJECTION = {
   name: 1, profilePicture: 1, images: 1, cuisineType: 1, description: 1, address: 1, averageRating: 1,
   totalReviews: 1, estimatedDeliveryTime: 1, isOpenNow: 1, isActive: 1, createdAt: 1, currency: 1,
-  schedule: 1, timezone: 1, closures: 1, pause: 1, busy: 1, distance: 1,
+  schedule: 1, timezone: 1, closures: 1, pause: 1, busy: 1, pickup: 1, distance: 1,
 };
 const NAME_SCORE = [0, 60, 80, 100];
 
@@ -93,6 +93,7 @@ const SORTERS = {
 
 function passesFilters(restaurant, filters) {
   if (filters.openNow && !restaurant.isOpenNow) return false;
+  if (filters.pickup && restaurant.pickup?.enabled !== true) return false;
   if (filters.maxDeliveryTime !== "any") {
     const upper = upperBoundMinutes(restaurant.estimatedDeliveryTime);
     if (upper !== Infinity && upper > Number(filters.maxDeliveryTime)) return false;
